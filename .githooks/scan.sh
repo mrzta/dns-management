@@ -88,7 +88,11 @@ case "${1:-}" in
     git -C "$root" cat-file tag "$2" > "(tag message)" || broken
     scan_here
     ;;
-  dir) cd "$2" && scan_here || broken ;;
+  dir)
+    cd "$2" || broken
+    if [ -z "$(find . -type f | head -1)" ]; then echo "Nothing to scan in $2" >&2; exit 2; fi
+    scan_here
+    ;;
   *) echo "usage: scan.sh staged | commit <sha> | tag <sha> | dir <path>" >&2; exit 2 ;;
 esac
 exit "$found"
