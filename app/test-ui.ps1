@@ -1,6 +1,7 @@
 # Clicks through the real app using its built-in sample account. Never touches Cloudflare.
 #   pwsh app/test-ui.ps1 [-Exe path]
-param([string]$Exe = "$PSScriptRoot\bin\x64\Release\net11.0-windows10.0.26100.0\win-x64\DnsManagement.exe")
+#   pwsh app/test-ui.ps1 -Package Publisher.Name   (an installed Store package)
+param([string]$Exe = "$PSScriptRoot\bin\x64\Release\net11.0-windows10.0.26100.0\win-x64\OpsDeskDns.exe", [string]$Package)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $A = [System.Windows.Automation.AutomationElement]
@@ -38,7 +39,13 @@ function Press-InRow([string]$Row, [string]$Button) { Press (Wait-Until { Find-B
 function Confirm-Dialog { Press (Get-Id 'PrimaryButton') }
 function Step([string]$Name, [scriptblock]$Do) { $script:step = $Name; & $Do; "ok    $Name" }
 
-$process = Start-Process $Exe -PassThru
+if ($Package) {
+  $installed = Get-AppxPackage $Package
+  Start-Process "shell:AppsFolder\$($installed.PackageFamilyName)!App"
+  $process = Wait-Until { Get-Process OpsDeskDns -ErrorAction Ignore | Where-Object { $_.Path -like "$($installed.InstallLocation)\*" } | Select-Object -First 1 } 'the packaged app to start' 20
+} else {
+  $process = Start-Process $Exe -PassThru
+}
 try {
   $script:window = Wait-Until { $process.Refresh(); if ($process.MainWindowHandle -ne 0) { $A::FromHandle($process.MainWindowHandle) } } 'the window' 20
 
@@ -107,3 +114,4 @@ try {
 } finally {
   if (-not $process.HasExited) { $process.Kill() }
 }
+exit 0

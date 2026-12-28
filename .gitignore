@@ -6,6 +6,9 @@ cfkey*
 *.key
 *.pem
 
+# Store publisher details
+store/identity.json
+
 # Zone snapshots reveal origin IPs and internal hostnames
 backups/
 
