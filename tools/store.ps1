@@ -17,7 +17,7 @@ $manifest.Save("$work\Package.appxmanifest")
 $out = "$root\dist\store"
 # A manifest left over from an earlier build can end up in the new package, so start clean.
 foreach ($old in "$root\app\obj\store", "$root\app\bin\store", $out) { if (Test-Path $old) { Remove-Item $old -Recurse -Force } }
-dotnet build "$root\app" -c Release -p:ForStore=true "-p:StoreManifest=$work\Package.appxmanifest" "-p:AppxPackageName=OpsDeskDns_${version}_x64" '-p:BaseIntermediateOutputPath=obj\store\' '-p:BaseOutputPath=bin\store\' -v quiet -nologo
+dotnet build "$root\app" -c Release -p:ForStore=true "-p:StoreManifest=$work\Package.appxmanifest" "-p:AppxPackageName=OpsDeskNs_${version}_x64" '-p:BaseIntermediateOutputPath=obj\store\' '-p:BaseOutputPath=bin\store\' -v quiet -nologo
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
 # Look inside the package, not just at the build result.
@@ -28,7 +28,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [System.IO.Compression.ZipFile]::OpenRead($msix.FullName)
 try {
   $names = $zip.Entries.FullName
-  foreach ($need in 'OpsDeskDns.exe', 'dnscore.dll', 'opsdesk-dns-mcp.exe', 'resources.pri', 'THIRD-PARTY-NOTICES.txt') { if ($need -notin $names) { throw "Missing from the package: $need" } }
+  foreach ($need in 'OpsDeskNs.exe', 'dnscore.dll', 'opsdesk-ns-mcp.exe', 'resources.pri', 'THIRD-PARTY-NOTICES.txt') { if ($need -notin $names) { throw "Missing from the package: $need" } }
   $reader = [System.IO.StreamReader]::new($zip.GetEntry('AppxManifest.xml').Open()); $inside = [xml]$reader.ReadToEnd(); $reader.Close()
 } finally { $zip.Dispose() }
 if ($inside.Package.Identity.Name -ne $identity.Name -or $inside.Package.Identity.Publisher -ne $identity.Publisher) { throw 'The package has the wrong publisher details.' }

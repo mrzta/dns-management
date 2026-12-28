@@ -6,9 +6,9 @@
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
          IgnorableNamespaces="uap uap5 desktop4 rescap">
   <!-- tools/store.ps1 fills in Name, Publisher and PublisherDisplayName from store/identity.json. -->
-  <Identity Name="Placeholder.OpsDeskDns" Publisher="CN=Placeholder" Version="1.1.0.0" />
+  <Identity Name="Placeholder.OpsDeskNs" Publisher="CN=Placeholder" Version="1.2.0.0" />
   <Properties>
-    <DisplayName>OpsDesk DNS</DisplayName>
+    <DisplayName>OpsDesk NS</DisplayName>
     <PublisherDisplayName>Placeholder</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -18,16 +18,16 @@
   <Resources><Resource Language="en-us" /></Resources>
   <Applications>
     <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$" desktop4:SupportsMultipleInstances="true">
-      <uap:VisualElements DisplayName="OpsDesk DNS" Description="Manage your Cloudflare domains and DNS records safely, with undo."
+      <uap:VisualElements DisplayName="OpsDesk NS" Description="Manage your Cloudflare domains and DNS records safely, with undo."
           BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
         <uap:SplashScreen Image="Assets\SplashScreen.png" />
       </uap:VisualElements>
       <Extensions>
         <!-- Lets AI assistants start the MCP server by name. -->
-        <uap5:Extension Category="windows.appExecutionAlias" Executable="opsdesk-dns-mcp.exe" EntryPoint="Windows.FullTrustApplication">
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="opsdesk-ns-mcp.exe" EntryPoint="Windows.FullTrustApplication">
           <uap5:AppExecutionAlias desktop4:Subsystem="console">
-            <uap5:ExecutionAlias Alias="opsdesk-dns-mcp.exe" />
+            <uap5:ExecutionAlias Alias="opsdesk-ns-mcp.exe" />
           </uap5:AppExecutionAlias>
         </uap5:Extension>
       </Extensions>

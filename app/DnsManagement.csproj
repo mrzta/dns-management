@@ -4,11 +4,11 @@
     <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <RootNamespace>DnsManagement</RootNamespace>
-    <AssemblyTitle>OpsDesk DNS</AssemblyTitle>
-    <AssemblyName>OpsDeskDns</AssemblyName>
-    <Product>OpsDesk DNS</Product>
+    <AssemblyTitle>OpsDesk NS</AssemblyTitle>
+    <AssemblyName>OpsDeskNs</AssemblyName>
+    <Product>OpsDesk NS</Product>
     <Company>OpsDesk</Company>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Platforms>x64</Platforms>
     <Platform>x64</Platform>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -57,7 +57,7 @@
   <!-- tools/store.ps1 passes a manifest with the real publisher details. -->
   <ItemGroup Condition="'$(StoreManifest)' != ''">
     <AppxManifest Include="$(StoreManifest)" />
-    <None Include="..\core\target\release\opsdesk-dns-mcp.exe" Link="opsdesk-dns-mcp.exe" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\core\target\release\opsdesk-ns-mcp.exe" Link="opsdesk-ns-mcp.exe" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Our own files need the C++ runtime inside them, because new PCs don't have it. -->

@@ -4,7 +4,7 @@ Submit the **MSIX**. The Store signs it, so it needs no certificate and shows no
 
 ## Once
 
-1. In [Partner Center](https://partner.microsoft.com/dashboard), reserve the name **OpsDesk DNS**.
+1. In [Partner Center](https://partner.microsoft.com/dashboard), reserve the name **OpsDesk NS**.
 2. Open Product identity and compare it with `store/identity.json` on your PC. Git ignores that file. If it's missing, create it:
 
    ```json

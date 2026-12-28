@@ -1,7 +1,7 @@
 # Clicks through the real app using its built-in sample account. Never touches Cloudflare.
 #   pwsh app/test-ui.ps1 [-Exe path]
 #   pwsh app/test-ui.ps1 -Package Publisher.Name   (an installed Store package)
-param([string]$Exe = "$PSScriptRoot\bin\x64\Release\net11.0-windows10.0.26100.0\win-x64\OpsDeskDns.exe", [string]$Package)
+param([string]$Exe = "$PSScriptRoot\bin\x64\Release\net11.0-windows10.0.26100.0\win-x64\OpsDeskNs.exe", [string]$Package)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $A = [System.Windows.Automation.AutomationElement]
@@ -42,7 +42,7 @@ function Step([string]$Name, [scriptblock]$Do) { $script:step = $Name; & $Do; "o
 if ($Package) {
   $installed = Get-AppxPackage $Package
   Start-Process "shell:AppsFolder\$($installed.PackageFamilyName)!App"
-  $process = Wait-Until { Get-Process OpsDeskDns -ErrorAction Ignore | Where-Object { $_.Path -like "$($installed.InstallLocation)\*" } | Select-Object -First 1 } 'the packaged app to start' 20
+  $process = Wait-Until { Get-Process OpsDeskNs -ErrorAction Ignore | Where-Object { $_.Path -like "$($installed.InstallLocation)\*" } | Select-Object -First 1 } 'the packaged app to start' 20
 } else {
   $process = Start-Process $Exe -PassThru
 }

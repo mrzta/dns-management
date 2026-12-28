@@ -1,4 +1,4 @@
-# OpsDesk DNS
+# OpsDesk NS
 
 A Windows app for managing Cloudflare domains safely. Paste your Cloudflare key once, and your domains, records and everything else your key can reach load by themselves.
 
@@ -13,7 +13,7 @@ This is an independent project. It isn't made or endorsed by Cloudflare.
 
 ## Install
 
-Download `OpsDeskDns-Setup-x64-v….exe` from [Releases](https://github.com/mrzta/dns-management/releases) and run it. It doesn't need administrator rights. Prefer no installer? Unpack the zip and run `OpsDeskDns.exe`. Needs 64-bit Windows 10 (version 2004) or later.
+Download `OpsDeskNs-Setup-x64-v….exe` from [Releases](https://github.com/mrzta/dns-management/releases) and run it. It doesn't need administrator rights. Prefer no installer? Unpack the zip and run `OpsDeskNs.exe`. Needs 64-bit Windows 10 (version 2004) or later.
 
 ## Your key
 
@@ -21,13 +21,13 @@ The app stores your key in Windows Credential Locker and sends it only to `api.c
 
 ## Use it with an AI assistant (optional)
 
-`opsdesk-dns-mcp.exe` is an MCP server. The assistant can look at your DNS and basic settings. For every change, and for viewing anything that could include secrets, a Windows confirmation asks you first. It can't delete domains.
+`opsdesk-ns-mcp.exe` is an MCP server. The assistant can look at your DNS and basic settings. For every change, and for viewing anything that could include secrets, a Windows confirmation asks you first. It can't delete domains.
 
 ```json
-{ "mcpServers": { "dns": { "command": "C:\\Users\\you\\AppData\\Local\\Programs\\OpsDesk DNS\\opsdesk-dns-mcp.exe" } } }
+{ "mcpServers": { "dns": { "command": "C:\\Users\\you\\AppData\\Local\\Programs\\OpsDesk NS\\opsdesk-ns-mcp.exe" } } }
 ```
 
-With the Microsoft Store version, the command is just `"opsdesk-dns-mcp.exe"`.
+With the Microsoft Store version, the command is just `"opsdesk-ns-mcp.exe"`.
 
 Connect in the app first: the server uses the key the app saved. Use `"args": ["--sample"]` to try it with sample data, or `"args": ["--key-file", "C:\\path\\to\\file"]` for a different key.
 

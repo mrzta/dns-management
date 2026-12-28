@@ -1,5 +1,5 @@
 # Takes the Store screenshots from the app's sample account.   pwsh tools/screenshots.ps1
-param([string]$Exe = "$PSScriptRoot\..\dist\OpsDeskDns\OpsDeskDns.exe")
+param([string]$Exe = "$PSScriptRoot\..\dist\OpsDeskNs\OpsDeskNs.exe")
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
 $Win = Add-Type -PassThru -Name Win -Namespace Shots -MemberDefinition @'
