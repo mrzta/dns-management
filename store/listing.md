@@ -1,6 +1,6 @@
 # Store listing
 
-**Name:** OpsDesk DNS
+**Name:** OpsDesk NS
 **Category:** Developer tools
 **Price:** Free
 **Privacy policy:** https://github.com/mrzta/dns-management/blob/main/PRIVACY.md
@@ -16,7 +16,7 @@ Manage your Cloudflare domains and DNS records safely, with undo.
 
 Requires a Cloudflare account. No account? Choose "Try with sample data" to look around.
 
-OpsDesk DNS makes changing DNS less scary. Paste your Cloudflare key once and your domains load by themselves.
+OpsDesk NS (short for name server) makes changing DNS less scary. Paste your Cloudflare key once and your domains load by themselves.
 
 - Add, edit, delete and search DNS records across all your domains
 - Undo record, DNSSEC and setting changes
@@ -27,7 +27,7 @@ OpsDesk DNS makes changing DNS less scary. Paste your Cloudflare key once and yo
 
 Your key is kept in Windows Credential Locker and sent only to Cloudflare. The app collects no data.
 
-OpsDesk DNS is an independent app. It isn't made or endorsed by Cloudflare. Cloudflare is a trademark of Cloudflare, Inc.
+OpsDesk NS is an independent app. It isn't made or endorsed by Cloudflare. Cloudflare is a trademark of Cloudflare, Inc.
 
 ## Search terms
 
@@ -39,4 +39,4 @@ dns, domains, dns records, nameserver, dnssec, dmarc, opsdesk
 
 No account is needed for testing. On the first screen, choose "Just looking? Try with sample data". Everything works there, including adding, editing, deleting, undo and restore, and nothing real is changed.
 
-runFullTrust: this is a WinUI 3 desktop app that calls its own native library (dnscore.dll). It also includes a command-line MCP server, opsdesk-dns-mcp.exe, which shows a standard Windows dialog for approval. Neither is possible in a sandboxed app.
+runFullTrust: this is a WinUI 3 desktop app that calls its own native library (dnscore.dll). It also includes a command-line MCP server, opsdesk-ns-mcp.exe, which shows a standard Windows dialog for approval. Neither is possible in a sandboxed app.

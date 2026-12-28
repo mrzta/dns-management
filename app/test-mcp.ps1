@@ -1,6 +1,6 @@
 # Checks the MCP server's real approval window, using the pretend account.
 #   pwsh app/test-mcp.ps1
-param([string]$Exe = "$PSScriptRoot\..\core\target\release\opsdesk-dns-mcp.exe")
+param([string]$Exe = "$PSScriptRoot\..\core\target\release\opsdesk-ns-mcp.exe")
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $A = [System.Windows.Automation.AutomationElement]
