@@ -1,0 +1,20 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+cfkey*
+*.key
+*.pem
+
+# Zone snapshots reveal origin IPs and internal hostnames
+backups/
+
+*.log
+
+# Build output
+core/target/
+app/bin/
+app/obj/
+app/Generated Files/
+dist/
+*.user

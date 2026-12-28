@@ -1,0 +1,46 @@
+using System.Runtime.InteropServices;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Windows.Graphics;
+
+namespace DnsManagement;
+
+public sealed partial class MainWindow : Window
+{
+    public MainWindow()
+    {
+        InitializeComponent();
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(Bar);
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "App.ico"));
+        FitToScreen();
+        ShowStart();
+    }
+
+    [LibraryImport("user32")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial uint GetDpiForWindow(nint window);
+
+    /// <summary>Window sizes are in physical pixels, so allow for display scaling and small screens.</summary>
+    private void FitToScreen()
+    {
+        var scale = GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(this)) / 96.0;
+        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+        var size = new SizeInt32(Math.Min((int)(1280 * scale), area.Width), Math.Min((int)(820 * scale), area.Height));
+        AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - size.Width) / 2, area.Y + (area.Height - size.Height) / 2, size.Width, size.Height));
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.PreferredMinimumWidth = Math.Min((int)(720 * scale), area.Width);
+            presenter.PreferredMinimumHeight = Math.Min((int)(480 * scale), area.Height);
+        }
+    }
+
+    public void ShowStart() => Root.Navigate(typeof(StartPage));
+
+    public void ShowApp()
+    {
+        Bar.Subtitle = Session.Current switch { { IsSample: true } => "Sample data", { IsOffline: true } => "Offline copy, view only", _ => "" };
+        Root.Navigate(typeof(ShellPage));
+        Root.BackStack.Clear();
+    }
+}

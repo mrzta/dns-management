@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RootNamespace>DnsManagement</RootNamespace>
+    <AssemblyTitle>DNS Management</AssemblyTitle>
+    <Version>1.0.0</Version>
+    <Platforms>x64</Platforms>
+    <Platform>x64</Platform>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Plain app by default. For the Store: dotnet build -c Release -p:ForStore=true -->
+    <WindowsPackageType Condition="'$(ForStore)' != 'true'">None</WindowsPackageType>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <!-- The Store build uses its own folders, so always skip both. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin\**;obj\**</DefaultItemExcludes>
+    <ApplicationIcon>Assets\App.ico</ApplicationIcon>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <!-- Keep this PC's folder names out of the published files. -->
+    <PathMap>$(MSBuildProjectDirectory)=/app</PathMap>
+    <CoreProfile Condition="'$(Configuration)' == 'Release'">release</CoreProfile>
+    <CoreProfile Condition="'$(CoreProfile)' == ''">debug</CoreProfile>
+    <CoreFlag Condition="'$(CoreProfile)' == 'release'">--release</CoreFlag>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(ForStore)' == 'true'">
+    <WindowsPackageType>MSIX</WindowsPackageType>
+    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+    <UapAppxPackageBuildMode>StoreUpload</UapAppxPackageBuildMode>
+    <AppxBundle>Never</AppxBundle>
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled> <!-- the Store signs it -->
+    <AppxPackageDir>..\dist\store\</AppxPackageDir>
+    <AppxSymbolPackageEnabled>false</AppxSymbolPackageEnabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+  </ItemGroup>
+
+  <Target Name="BuildCore" BeforeTargets="PrepareForBuild">
+    <Exec Command="cargo build --locked $(CoreFlag)" WorkingDirectory="..\core" EnvironmentVariables="RUSTFLAGS=--remap-path-prefix=$(USERPROFILE)=home" StandardErrorImportance="low" />
+  </Target>
+  <ItemGroup>
+    <None Include="..\core\target\$(CoreProfile)\dnscore.dll" Link="dnscore.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

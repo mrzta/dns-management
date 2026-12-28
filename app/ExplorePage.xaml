@@ -1,0 +1,31 @@
+<Page x:Class="DnsManagement.ExplorePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:DnsManagement">
+  <Grid Padding="24,16,24,0" ColumnSpacing="24" RowSpacing="12">
+    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="340" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+    <StackPanel Grid.ColumnSpan="2">
+      <TextBlock Text="All features (advanced)" Style="{StaticResource TitleTextBlockStyle}" />
+      <TextBlock Text="Cloudflare's full list of features, for people who know what they need. Viewing is always safe, and every change asks you first. Results appear as Cloudflare sends them." Style="{StaticResource Quiet}" />
+    </StackPanel>
+    <Grid Grid.Row="1" RowSpacing="8">
+      <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+      <TextBox x:Name="FindBox" PlaceholderText="Search, such as firewall or redirect" AutomationProperties.Name="Search features" TextChanged="FindChanged" />
+      <HyperlinkButton x:Name="BackButton" Grid.Row="1" Content="Back to all features" Click="BackClicked" Visibility="Collapsed" Padding="0" />
+      <ListView x:Name="Items" Grid.Row="2" SelectionMode="Single" SelectionChanged="ItemSelected">
+        <ListView.ItemTemplate>
+          <DataTemplate x:DataType="local:ExploreItem">
+            <StackPanel Padding="0,8">
+              <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap" />
+              <TextBlock Text="{x:Bind Detail}" Style="{StaticResource Quiet}" FontSize="12" />
+            </StackPanel>
+          </DataTemplate>
+        </ListView.ItemTemplate>
+      </ListView>
+    </Grid>
+    <ScrollViewer Grid.Row="1" Grid.Column="1">
+      <StackPanel x:Name="Form" Spacing="12" Padding="0,0,16,24" />
+    </ScrollViewer>
+  </Grid>
+</Page>
