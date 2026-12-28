@@ -8,7 +8,7 @@
     <AssemblyName>OpsDeskNs</AssemblyName>
     <Product>OpsDesk NS</Product>
     <Company>OpsDesk</Company>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <Platforms>x64</Platforms>
     <Platform>x64</Platform>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

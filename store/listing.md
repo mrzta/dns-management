@@ -35,6 +35,10 @@ Don't use "Cloudflare" here; it's their trademark.
 
 dns, domains, dns records, nameserver, dnssec, dmarc, opsdesk
 
+## Age rating answers
+
+Answer No to every question. In particular, nothing can be bought in the app: a test in `core/tests/client.rs` keeps Cloudflare's paid actions out. Check these again if the app changes.
+
 ## Notes for certification
 
 No account is needed for testing. On the first screen, choose "Just looking? Try with sample data". Everything works there, including adding, editing, deleting, undo and restore, and nothing real is changed.

@@ -200,8 +200,7 @@ public sealed partial class ExplorePage : Page
         var path = (string)operation["path"]!;
         var where = path.StartsWith("/zones/{", StringComparison.Ordinal) && _session.Zones.Find(z => inputs.Values.Any(v => v() == z.Id)) is { } zone ? $"Domain: {zone.Name}\n" : "";
         var others = string.Concat(inputs.Where(i => _session.Zones.All(z => z.Id != i.Value() && z.AccountId != i.Value())).Select(i => $"{Words(i.Key)}: {i.Value()}\n"));
-        var acknowledge = Regex.IsMatch(path, "subscription|registrar|billing|purchase") ? "I understand this may cost money or change what I pay Cloudflare."
-            : (string)operation["method"]! == "DELETE" ? "I understand this can't be undone automatically." : null;
+        var acknowledge = (string)operation["method"]! == "DELETE" ? "I understand this can't be undone automatically." : null;
         return await Ui.ConfirmAsync(XamlRoot, (string)operation["title"]! + "?", $"{where}{others}\n{body}\n\nThis changes your live Cloudflare account, and some features cost extra.", Verb(operation) == "Delete" ? "Delete" : "Make this change", acknowledge);
     }
 
