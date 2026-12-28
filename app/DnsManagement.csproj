@@ -4,8 +4,11 @@
     <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
     <RootNamespace>DnsManagement</RootNamespace>
-    <AssemblyTitle>DNS Management</AssemblyTitle>
-    <Version>1.0.0</Version>
+    <AssemblyTitle>OpsDesk DNS</AssemblyTitle>
+    <AssemblyName>OpsDeskDns</AssemblyName>
+    <Product>OpsDesk DNS</Product>
+    <Company>OpsDesk</Company>
+    <Version>1.1.0</Version>
     <Platforms>x64</Platforms>
     <Platform>x64</Platform>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -51,8 +54,15 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
   </ItemGroup>
 
+  <!-- tools/store.ps1 passes a manifest with the real publisher details. -->
+  <ItemGroup Condition="'$(StoreManifest)' != ''">
+    <AppxManifest Include="$(StoreManifest)" />
+    <None Include="..\core\target\release\opsdesk-dns-mcp.exe" Link="opsdesk-dns-mcp.exe" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Our own files need the C++ runtime inside them, because new PCs don't have it. -->
   <Target Name="BuildCore" BeforeTargets="PrepareForBuild">
-    <Exec Command="cargo build --locked $(CoreFlag)" WorkingDirectory="..\core" EnvironmentVariables="RUSTFLAGS=--remap-path-prefix=$(USERPROFILE)=home" StandardErrorImportance="low" />
+    <Exec Command="cargo build --locked $(CoreFlag)" WorkingDirectory="..\core" EnvironmentVariables="RUSTFLAGS=--remap-path-prefix=$(USERPROFILE)=home -C target-feature=+crt-static" StandardErrorImportance="low" />
   </Target>
   <ItemGroup>
     <None Include="..\core\target\$(CoreProfile)\dnscore.dll" Link="dnscore.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

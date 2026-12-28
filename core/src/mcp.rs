@@ -20,7 +20,7 @@ fn shown(value: &str) -> Result<String, Error> {
     let hidden = |c: char| c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}');
     let text = value.split(|c: char| c.is_whitespace() || c.is_control()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
     if text.chars().count() > LONGEST {
-        return Err(Error::new(Kind::Invalid, "This is too long to show in the confirmation window. Ask the person to do it in the DNS Management app instead."));
+        return Err(Error::new(Kind::Invalid, "This is too long to show in the confirmation window. Ask the person to do it in the OpsDesk DNS app instead."));
     }
     if text.is_ascii() {
         return Ok(text);
@@ -164,7 +164,7 @@ impl Server<'_> {
                 json!({
                     "protocolVersion": if VERSIONS.contains(&asked) { asked } else { VERSIONS[0] },
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "dns-management", "version": env!("CARGO_PKG_VERSION")},
+                    "serverInfo": {"name": "opsdesk-dns", "version": env!("CARGO_PKG_VERSION")},
                     "instructions": INSTRUCTIONS,
                 })
             }

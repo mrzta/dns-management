@@ -1,6 +1,6 @@
 # Checks the MCP server's real approval window, using the pretend account.
 #   pwsh app/test-mcp.ps1
-param([string]$Exe = "$PSScriptRoot\..\core\target\release\dns-management-mcp.exe")
+param([string]$Exe = "$PSScriptRoot\..\core\target\release\opsdesk-dns-mcp.exe")
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $A = [System.Windows.Automation.AutomationElement]
@@ -45,3 +45,4 @@ try {
   Assert (Test-Exists) 'the record was added'
   'All approval checks passed.'
 } catch { "FAIL  $($_.Exception.Message)"; exit 1 } finally { if (-not $p.HasExited) { $p.Kill() } }
+exit 0

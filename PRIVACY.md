@@ -1,6 +1,6 @@
 # Privacy
 
-DNS Management collects nothing. It has no analytics, ads, accounts or servers of its own.
+OpsDesk DNS collects nothing. It has no analytics, ads, accounts or servers of its own.
 
 - **Your Cloudflare key**, and your Cloudflare login email if you use a Global API Key, are stored in Windows Credential Locker and sent only to `api.cloudflare.com` over HTTPS. If you use a Microsoft account, Windows may sync Credential Locker between your own devices.
 - **Copies of your DNS records and your change history** are stored on your PC in your user profile, so you can undo and restore. They aren't encrypted by the app. Earlier values are kept only for DNS records, DNSSEC and zone settings, because other features can include secrets.

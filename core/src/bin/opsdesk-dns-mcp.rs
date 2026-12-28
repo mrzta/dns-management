@@ -1,6 +1,6 @@
-//! dns-management-mcp                   (uses the key saved by the DNS Management app)
-//! dns-management-mcp --key-file PATH   (or set CLOUDFLARE_API_TOKEN, plus CLOUDFLARE_EMAIL for a Global API Key)
-//! dns-management-mcp --sample          (pretend account)
+//! opsdesk-dns-mcp                   (uses the key saved by the OpsDesk DNS app)
+//! opsdesk-dns-mcp --key-file PATH   (or set CLOUDFLARE_API_TOKEN, plus CLOUDFLARE_EMAIL for a Global API Key)
+//! opsdesk-dns-mcp --sample          (pretend account)
 use dnscore::{Client, mcp::Server};
 
 #[cfg(windows)]
@@ -28,7 +28,7 @@ mod desktop {
     }
 
     pub fn approve(question: &str) -> bool {
-        let title = HSTRING::from("DNS Management");
+        let title = HSTRING::from("OpsDesk DNS");
         let heading = HSTRING::from("An AI assistant is asking for permission");
         let text = HSTRING::from(question);
         // No "&", so neither button has a letter that could be typed by accident.
@@ -79,13 +79,13 @@ fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let email = || std::env::var("CLOUDFLARE_EMAIL").ok();
     let (key, email) = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        ["--sample"] => return serve(&Client::sample(&std::env::temp_dir().join(format!("dns-management-mcp-{}", std::process::id())))),
+        ["--sample"] => return serve(&Client::sample(&std::env::temp_dir().join(format!("opsdesk-dns-mcp-{}", std::process::id())))),
         ["--key-file", file] => (std::fs::read_to_string(file).map_err(|_| "Couldn't read the key file.")?, email()),
         [] => match std::env::var("CLOUDFLARE_API_TOKEN") {
             Ok(key) => (key, email()),
-            Err(_) => desktop::saved_key().ok_or("No key found. Connect in the DNS Management app first, or use --key-file PATH.")?,
+            Err(_) => desktop::saved_key().ok_or("No key found. Connect in the OpsDesk DNS app first, or use --key-file PATH.")?,
         },
-        _ => return Err("Usage: dns-management-mcp [--key-file PATH | --sample]".into()),
+        _ => return Err("Usage: opsdesk-dns-mcp [--key-file PATH | --sample]".into()),
     };
     // Shares its history folder with the desktop app, so changes can be undone there too.
     let local = std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA isn't set.")?;

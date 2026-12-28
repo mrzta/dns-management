@@ -1,4 +1,4 @@
-# DNS Management
+# OpsDesk DNS
 
 A Windows app for managing Cloudflare domains safely. Paste your Cloudflare key once, and your domains, records and everything else your key can reach load by themselves.
 
@@ -11,17 +11,23 @@ A Windows app for managing Cloudflare domains safely. Paste your Cloudflare key 
 
 This is an independent project. It isn't made or endorsed by Cloudflare.
 
+## Install
+
+Download `OpsDeskDns-Setup-x64-v….exe` from [Releases](https://github.com/mrzta/dns-management/releases) and run it. It doesn't need administrator rights. Prefer no installer? Unpack the zip and run `OpsDeskDns.exe`. Needs 64-bit Windows 10 (version 2004) or later.
+
 ## Your key
 
 The app stores your key in Windows Credential Locker and sends it only to `api.cloudflare.com`. Use an API token limited to your domains (the "Edit zone DNS" template) rather than a Global API Key. See [PRIVACY.md](PRIVACY.md).
 
 ## Use it with an AI assistant (optional)
 
-`dns-management-mcp.exe` is an MCP server. The assistant can look at your DNS and basic settings. For every change, and for viewing anything that could include secrets, a Windows confirmation asks you first. It can't delete domains.
+`opsdesk-dns-mcp.exe` is an MCP server. The assistant can look at your DNS and basic settings. For every change, and for viewing anything that could include secrets, a Windows confirmation asks you first. It can't delete domains.
 
 ```json
-{ "mcpServers": { "dns": { "command": "C:\\path\\to\\dns-management-mcp.exe" } } }
+{ "mcpServers": { "dns": { "command": "C:\\Users\\you\\AppData\\Local\\Programs\\OpsDesk DNS\\opsdesk-dns-mcp.exe" } } }
 ```
+
+With the Microsoft Store version, the command is just `"opsdesk-dns-mcp.exe"`.
 
 Connect in the app first: the server uses the key the app saved. Use `"args": ["--sample"]` to try it with sample data, or `"args": ["--key-file", "C:\\path\\to\\file"]` for a different key.
 
@@ -43,6 +49,6 @@ dotnet build app -c Release
 | `tools/` | Generators for the feature list, icons and notices, and the release script |
 | `.githooks/` | Blocks commits and pushes that contain keys or private data |
 
-Test with `cargo test` in `core/`, `pwsh app/test-ui.ps1` and `sh .githooks/test.sh`. They use a pretend account and never touch Cloudflare.
+Test with `cargo test` in `core/`, `pwsh app/test-ui.ps1` `pwsh app/test-mcp.ps1`, `pwsh tools/test-install.ps1 -Kind exe` and `sh .githooks/test.sh`. They use a pretend account and never touch Cloudflare.
 
 Debug builds read `cfkey.txt` from this folder if it exists. Release builds never do.
