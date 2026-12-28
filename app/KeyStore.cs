@@ -8,8 +8,12 @@ internal static class KeyStore
     private const string Resource = "DnsManagement.Cloudflare";
     private const string NoEmail = "token";
 
+    /// <summary>For the automated tests: never read, replace or remove the person's own key.</summary>
+    private static readonly bool Ignored = Environment.GetCommandLineArgs().Contains("--ignore-saved-key");
+
     public static (string Key, string? Email)? Load()
     {
+        if (Ignored) return null;
 #if DEBUG
         // Development only: use cfkey.txt from the repo instead of saving a key.
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
@@ -26,12 +30,14 @@ internal static class KeyStore
 
     public static void Save(string key, string? email)
     {
+        if (Ignored) return;
         Clear();
         new PasswordVault().Add(new PasswordCredential(Resource, string.IsNullOrWhiteSpace(email) ? NoEmail : email.Trim(), key.Trim()));
     }
 
     public static void Clear()
     {
+        if (Ignored) return;
         var vault = new PasswordVault();
         foreach (var credential in Find()) vault.Remove(credential);
     }

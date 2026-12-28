@@ -40,11 +40,19 @@ function sample(schema, depth = 0) {
   return { string: "", integer: 0, number: 0, boolean: false, object: {} }[type] ?? null;
 }
 
+/** Spending money and payment details stay on Cloudflare's website. core/tests/client.rs checks this. */
+function isPaid(method, path, groups) {
+  if (/billing|payment|invoice|monetization|pay-per-|planetscale|usage-model|\/trial$/i.test(path)) return true;
+  if (method === "get") return false;
+  if (path.includes("/registrar")) return !path.endsWith("-check");
+  return groups.includes("Billing Write") || (/\/subscriptions?(\/|$)/.test(path) && !path.includes("/event_subscriptions/"));
+}
+
 const operations = [];
 for (const [path, item] of Object.entries(spec.paths)) {
   for (const method of METHODS) {
     const op = item[method];
-    if (!op || op.deprecated) continue;
+    if (!op || op.deprecated || isPaid(method, path, op["x-api-token-group"] ?? [])) continue;
     const parameters = [...(item.parameters ?? []), ...(op.parameters ?? [])].map(resolve);
     const content = resolve(op.requestBody).content ?? {};
     const json = content["application/json"];
@@ -57,6 +65,7 @@ for (const [path, item] of Object.entries(spec.paths)) {
     const query = parameters.filter((p) => p.in === "query" && p.name).map((p) => ({ name: p.name, ...(p.required && { required: true }), ...(short(p.description, 100) && { help: short(p.description, 100) }) }));
     if (query.length) entry.query = query;
     if (json) entry.body = sample(json.schema);
+    if (entry.body && !Array.isArray(entry.body)) delete entry.body.plan; // changing plans costs money too
     else if (Object.keys(content).length) entry.upload = true; // needs a file or a special format
     if (groups.length) entry.needs = groups.length > 12 ? [] : (matching.length ? matching : groups).sort((a, b) => a.length - b.length).slice(0, 3);
     operations.push(entry);

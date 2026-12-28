@@ -1,4 +1,4 @@
-# Clicks through the real app using its built-in sample account. Never touches Cloudflare.
+# Clicks through the real app using its built-in sample account. Never touches Cloudflare or a saved key.
 #   pwsh app/test-ui.ps1 [-Exe path]
 #   pwsh app/test-ui.ps1 -Package Publisher.Name   (an installed Store package)
 param([string]$Exe = "$PSScriptRoot\bin\x64\Release\net11.0-windows10.0.26100.0\win-x64\OpsDeskNs.exe", [string]$Package)
@@ -41,10 +41,18 @@ function Step([string]$Name, [scriptblock]$Do) { $script:step = $Name; & $Do; "o
 
 if ($Package) {
   $installed = Get-AppxPackage $Package
-  Start-Process "shell:AppsFolder\$($installed.PackageFamilyName)!App"
+  # Starts an installed package with options, which the Start menu can't do.
+  Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+[ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IActivator { void ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string app, [MarshalAs(UnmanagedType.LPWStr)] string args, int options, out uint pid); }
+[ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")] class Activator { }
+public static class Package { public static uint Start(string app, string args) { uint pid; ((IActivator)new Activator()).ActivateApplication(app, args, 0, out pid); return pid; } }
+'@
+  $null = [Package]::Start("$($installed.PackageFamilyName)!App", '--ignore-saved-key')
   $process = Wait-Until { Get-Process OpsDeskNs -ErrorAction Ignore | Where-Object { $_.Path -like "$($installed.InstallLocation)\*" } | Select-Object -First 1 } 'the packaged app to start' 20
 } else {
-  $process = Start-Process $Exe -PassThru
+  $process = Start-Process $Exe '--ignore-saved-key' -PassThru
 }
 try {
   $script:window = Wait-Until { $process.Refresh(); if ($process.MainWindowHandle -ne 0) { $A::FromHandle($process.MainWindowHandle) } } 'the window' 20
@@ -58,7 +66,7 @@ try {
   Step 'onboarding: a Global API Key asks for the email' {
     Set-Text 'KeyBox' ('0' * 37); $null = Get-Id 'EmailBox'; Press (Get-Id 'ConnectButton'); Wait-Text '*login email is needed too*'
   }
-  Step 'sample account opens' { Press (Get-Like 'Just looking*'); Wait-Text 'Active, 6 records' }
+  Step 'sample account opens' { Press (Get-Like 'Just looking*'); Wait-Text 'Active, 6 records'; if ((Get-Named 'Sample data').Current.Name -ne 'Sample data') { throw 'Not the sample account' } }
   Step 'delete, then undo' {
     Press-InRow 'A record, ftp.example.com*' 'Delete'; Confirm-Dialog; Wait-Text 'Deleted A ftp.example.com.'; Wait-Gone 'A record, ftp.example.com*'
     Press (Get-Id 'UndoButton'); Wait-Text 'Undone.'; $null = Get-Row 'A record, ftp.example.com*'
@@ -99,6 +107,10 @@ try {
     Select-Item (Get-Id 'ExploreItem'); $null = Get-Row '*, For a domain, * action*'
     Set-Text 'FindBox' 'DNSSEC Details'; Select-Item (Get-Row 'DNSSEC Details, View*'); Press (Get-Id 'RunButton'); $null = Get-Id 'ResultBox'
     Set-Text 'FindBox' 'List Page Rules'; Select-Item (Get-Row 'List Page Rules, View*'); Press (Get-Id 'RunButton'); Wait-Text "Your key can't do this.*Page Rules Read*"
+  }
+  Step 'all features: nothing can be bought' {
+    Set-Text 'FindBox' 'Zone Subscription'; $null = Get-Row 'Zone Subscription Details, View*'
+    foreach ($word in 'Create Zone Subscription', 'Create Registration', 'Pay Invoice') { Set-Text 'FindBox' $word; Wait-Gone "$word, *" }
   }
   Step 'all features: a change is reviewed first, then logged' {
     Set-Text 'FindBox' 'Purge Cached Content'; Select-Item (Get-Row 'Purge Cached Content, *'); Set-Text 'RequestBody' '{'; Press (Get-Id 'RunButton'); Wait-Text "The details aren't valid JSON*"

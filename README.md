@@ -6,7 +6,7 @@ A Windows app for managing Cloudflare domains safely. Paste your Cloudflare key 
 - **Undo:** record, setting and DNSSEC changes can be undone from History. Every change is logged on your PC before it is sent, and if it can't be logged, it isn't made. Changes made from the advanced "All features" page are logged but can't be undone automatically.
 - **Restore:** the app keeps local copies of each domain's records, shows what changed, and can go back. The copies also open offline.
 - **Health:** plain explanations of common problems, such as missing email protection or an exposed server, with fixes where they are safe.
-- **All Cloudflare features:** a searchable list of the operations in Cloudflare's API. When your key lacks access, it names the permission to add.
+- **All Cloudflare features:** a searchable list of the operations in Cloudflare's API. When your key lacks access, it names the permission to add. Plans, payments and domain purchases are left out on purpose.
 - **Sample data:** try everything without a key.
 
 This is an independent project. It isn't made or endorsed by Cloudflare.

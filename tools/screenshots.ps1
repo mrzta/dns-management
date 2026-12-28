@@ -8,7 +8,7 @@ $Win = Add-Type -PassThru -Name Win -Namespace Shots -MemberDefinition @'
 '@
 $A = [System.Windows.Automation.AutomationElement]; $All = [System.Windows.Automation.TreeScope]::Descendants
 $out = "$PSScriptRoot\..\store\screenshots"; $null = New-Item -ItemType Directory -Force $out
-$p = Start-Process $Exe -PassThru
+$p = Start-Process $Exe '--ignore-saved-key' -PassThru
 function Find($Property, $Value) {
   for ($i = 0; $i -lt 80; $i++) { $p.Refresh(); if ($p.MainWindowHandle -ne 0) { $e = $A::FromHandle($p.MainWindowHandle).FindFirst($All, [System.Windows.Automation.PropertyCondition]::new($Property, $Value)); if ($e) { return $e } }; Start-Sleep -Milliseconds 100 }
   throw "Not found: $Value"

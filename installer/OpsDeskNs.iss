@@ -9,17 +9,28 @@
   #define OutputDir "..\dist"
 #endif
 
+; tools/test-install.ps1 builds a separate copy, so tests never touch a real installation.
+#ifdef TestBuild
+  #define AppTitle "OpsDesk NS Test"
+  #define AppGuid "{{7E1D3B52-0C9A-4F6E-8B1D-2A5C9E4F7063}"
+  #define Packing "none"
+#else
+  #define AppTitle "OpsDesk NS"
+  #define AppGuid "{{C2A4F0B7-5D0E-4E0B-9C55-6B1F3E7A9D24}"
+  #define Packing "lzma2/max"
+#endif
+
 [Setup]
-AppId={{C2A4F0B7-5D0E-4E0B-9C55-6B1F3E7A9D24}
-AppName=OpsDesk NS
+AppId={#AppGuid}
+AppName={#AppTitle}
 AppVersion={#AppVersion}
-AppVerName=OpsDesk NS {#AppVersion}
+AppVerName={#AppTitle} {#AppVersion}
 AppPublisher=OpsDesk
 AppPublisherURL=https://github.com/mrzta/dns-management
 AppSupportURL=https://github.com/mrzta/dns-management/issues
 AppUpdatesURL=https://github.com/mrzta/dns-management/releases
-DefaultDirName={autopf}\OpsDesk NS
-DefaultGroupName=OpsDesk NS
+DefaultDirName={autopf}\{#AppTitle}
+DefaultGroupName={#AppTitle}
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -28,7 +39,7 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir={#OutputDir}
 OutputBaseFilename=OpsDeskNs-Setup-x64-v{#AppVersion}
-Compression=lzma2/max
+Compression={#Packing}
 SolidCompression=yes
 WizardStyle=modern
 SetupIconFile=..\app\Assets\App.ico
@@ -48,18 +59,20 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Type: files; Name: "{app}\*.dll"
 Type: files; Name: "{app}\*.pri"
 Type: files; Name: "{app}\*.xbf"
+#ifndef TestBuild
 ; Version 1.1.0 was called OpsDesk DNS.
 Type: files; Name: "{app}\OpsDeskDns.*"
 Type: files; Name: "{app}\opsdesk-dns-mcp.exe"
 Type: files; Name: "{autoprograms}\OpsDesk DNS.lnk"
 Type: files; Name: "{autodesktop}\OpsDesk DNS.lnk"
+#endif
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\OpsDesk NS"; Filename: "{app}\OpsDeskNs.exe"
-Name: "{autodesktop}\OpsDesk NS"; Filename: "{app}\OpsDeskNs.exe"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppTitle}"; Filename: "{app}\OpsDeskNs.exe"
+Name: "{autodesktop}\{#AppTitle}"; Filename: "{app}\OpsDeskNs.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\OpsDeskNs.exe"; Description: "{cm:LaunchProgram,OpsDesk NS}"; Flags: nowait postinstall skipifsilent runasoriginaluser

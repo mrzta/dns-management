@@ -536,6 +536,10 @@ impl Client {
         if op["upload"] == true {
             return Err(invalid("This needs a file, which the app can't send yet."));
         }
+        // Cloudflare ignores the case of field names, so this does too.
+        if body.as_object().is_some_and(|b| b.keys().any(|k| k.eq_ignore_ascii_case("plan") || k.eq_ignore_ascii_case("rate_plan"))) {
+            return Err(invalid("Plans can only be changed on Cloudflare's website."));
+        }
         let path = catalog::url(template, params, query).map_err(invalid)?;
         let explain = |e: Error| match (e.kind, op["needs"].as_array()) {
             (Kind::Auth | Kind::Permission, Some(needs)) if !needs.is_empty() && !e.message.starts_with("Cloudflare refused") => {

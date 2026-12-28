@@ -442,3 +442,30 @@ fn a_change_whose_reply_was_lost_can_still_be_undone() {
     client.undo(&edit).unwrap();
     assert_eq!(essence(&client), original);
 }
+
+/// The Store listing says nothing can be bought in the app.
+#[test]
+fn nothing_can_be_bought() {
+    let catalog: Vec<Value> = serde_json::from_str(include_str!("../catalog.json")).unwrap();
+    assert!(catalog.len() > 3000);
+    for op in &catalog {
+        let (method, path, title) = (op["method"].as_str().unwrap(), op["path"].as_str().unwrap().to_lowercase(), op["title"].as_str().unwrap());
+        let words = ["billing", "payment", "invoice", "monetization", "pay-per-", "topup"];
+        assert!(!words.iter().any(|w| path.contains(w)), "{method} {path}: {title}");
+        if method != "GET" {
+            let needs_billing = op["needs"].as_array().into_iter().flatten().any(|n| n == "Billing Write");
+            let subscribes = path.split('/').any(|p| p == "subscription" || p == "subscriptions") && !path.contains("/event_subscriptions/");
+            let registers = path.contains("/registrar") && !path.ends_with("-check");
+            assert!(!needs_billing && !subscribes && !registers, "{method} {path}: {title}");
+            assert!(op["body"].get("plan").is_none(), "{method} {path}: {title}");
+        }
+    }
+    let (client, _dir) = setup();
+    let zone = json!({"zone_id": ZONE});
+    for body in [json!({"plan": {"id": "x"}}), json!({"Plan": {"id": "x"}}), json!({"paused": false, "RATE_PLAN": {}})] {
+        let error = client.request("PATCH", "/zones/{zone_id}", &zone, &Value::Null, &body).unwrap_err();
+        assert!(error.message.contains("Plans can only"), "{}", error.message);
+    }
+    assert_eq!(client.request("POST", "/zones/{zone_id}/subscription", &zone, &Value::Null, &json!({})).unwrap_err().kind, Kind::Invalid);
+    assert!(client.history().is_empty());
+}
