@@ -1,0 +1,25 @@
+<Page x:Class="DnsManagement.ShellPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <NavigationView x:Name="Nav" IsBackButtonVisible="Collapsed" IsSettingsVisible="False" OpenPaneLength="300" SelectionChanged="NavChanged">
+    <NavigationView.AutoSuggestBox>
+      <AutoSuggestBox x:Name="Search" PlaceholderText="Search all domains and records" QueryIcon="Find" TextChanged="SearchChanged" QuerySubmitted="SearchSubmitted" />
+    </NavigationView.AutoSuggestBox>
+    <NavigationView.FooterMenuItems>
+      <NavigationViewItem x:Name="ExploreItem" Content="All features (advanced)">
+        <NavigationViewItem.Icon><FontIcon Glyph="&#xE71D;" /></NavigationViewItem.Icon>
+      </NavigationViewItem>
+      <NavigationViewItem x:Name="HistoryItem" Content="History and undo">
+        <NavigationViewItem.Icon><FontIcon Glyph="&#xE81C;" /></NavigationViewItem.Icon>
+      </NavigationViewItem>
+      <NavigationViewItem x:Name="AccountItem" Content="Your key">
+        <NavigationViewItem.Icon><FontIcon Glyph="&#xE8D7;" /></NavigationViewItem.Icon>
+      </NavigationViewItem>
+    </NavigationView.FooterMenuItems>
+    <Grid>
+      <Frame x:Name="Body" />
+      <TextBlock x:Name="Empty" Visibility="Collapsed" Style="{StaticResource Quiet}" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420" TextAlignment="Center"
+                 Text="Your key works, but it can't see any domains. If you haven't added a domain to Cloudflare yet, do that first. If you have, edit the key on Cloudflare and include your domains under Zone Resources." />
+    </Grid>
+  </NavigationView>
+</Page>

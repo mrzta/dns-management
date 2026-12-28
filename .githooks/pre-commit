@@ -1,0 +1,2 @@
+#!/bin/sh
+sh "$(dirname "$0")/scan.sh" staged || { echo "Commit blocked: it contains private data (see above)." >&2; exit 1; }
