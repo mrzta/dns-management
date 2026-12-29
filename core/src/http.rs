@@ -21,6 +21,19 @@ pub trait Transport: Send + Sync {
     fn send(&self, request: &Request) -> Result<Response, String>;
 }
 
+/// Windows' own TLS and trusted certificates.
+#[cfg(not(target_os = "android"))]
+fn tls() -> TlsConfig {
+    TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build()
+}
+
+/// Android offers its own only to Java code, so this brings Mozilla's list of trusted certificates.
+#[cfg(target_os = "android")]
+fn tls() -> TlsConfig {
+    let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    TlsConfig::builder().provider(TlsProvider::Rustls).root_certs(RootCerts::WebPki).unversioned_rustls_crypto_provider(provider).build()
+}
+
 /// The only code that holds the key. It can only talk to Cloudflare's API host.
 pub struct Https {
     agent: ureq::Agent,
@@ -35,8 +48,7 @@ impl Https {
         };
         let agent = ureq::Agent::config_builder()
             .https_only(true)
-            // Windows' own TLS and trusted certificates.
-            .tls_config(TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build())
+            .tls_config(tls())
             .http_status_as_error(false)
             .max_redirects(0) // never forward the key to another host
             .timeout_global(Some(Duration::from_secs(45)))

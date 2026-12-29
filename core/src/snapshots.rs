@@ -19,7 +19,7 @@ fn write(path: &Path, value: &Value) -> std::io::Result<()> {
         fs::create_dir_all(dir)?;
     }
     let temp = path.with_extension("tmp");
-    fs::write(&temp, protect::seal(value.to_string().as_bytes()).ok_or_else(|| std::io::Error::other("Windows couldn't encrypt it."))?)?;
+    fs::write(&temp, protect::seal(value.to_string().as_bytes()).ok_or_else(|| std::io::Error::other(protect::FAILED))?)?;
     fs::rename(temp, path)
 }
 

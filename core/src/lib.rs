@@ -1,5 +1,7 @@
-//! Cloudflare DNS engine shared by the desktop app and the MCP server.
+//! Cloudflare DNS engine shared by the Windows app, the Android app and the MCP server.
 mod analysis;
+#[cfg(target_os = "android")]
+mod android;
 mod catalog;
 pub mod client;
 mod ffi;
@@ -13,3 +15,6 @@ mod setups;
 mod snapshots;
 
 pub use client::{Client, Error, Kind};
+
+/// What messages call the thing this runs on.
+const DEVICE: &str = if cfg!(target_os = "android") { "device" } else { "PC" };

@@ -1,4 +1,4 @@
-//! C interface for the desktop app: JSON in, JSON out.
+//! Interface for the apps: JSON in, JSON out. Windows uses the C functions below, Android the ones in android.rs.
 use crate::client::{Client, Error, Kind};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -38,6 +38,10 @@ fn dispatch(session: u64, input: &Value) -> Result<Value, Error> {
         let id = sessions.next;
         sessions.open.insert(id, Arc::new(client));
         return Ok(json!({"session": id, "overview": overview}));
+    }
+    #[cfg(target_os = "android")]
+    if op == "unlock" {
+        return if crate::protect::unlock(text("secret")) { Ok(Value::Null) } else { Err(Error::new(Kind::Invalid, "That isn't a key for local data.")) };
     }
     if op == "catalog" {
         return serde_json::from_str(crate::catalog::JSON).map_err(|_| Error::new(Kind::Api, "The feature list is damaged. Reinstall the app."));
@@ -80,26 +84,27 @@ fn dispatch(session: u64, input: &Value) -> Result<Value, Error> {
     }
 }
 
+/// Never panics, whatever the input.
+pub fn call(session: u64, input: &[u8]) -> String {
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let input = serde_json::from_slice(input).map_err(|_| Error::new(Kind::Invalid, "Invalid request."))?;
+        dispatch(session, &input)
+    }))
+    .unwrap_or_else(|_| Err(Error::new(Kind::Api, "Something went wrong in the app.")));
+    match result {
+        Ok(result) => json!({"ok": true, "result": result}),
+        Err(e) => json!({"ok": false, "kind": format!("{:?}", e.kind), "message": e.message}),
+    }.to_string()
+}
+
 /// # Safety
 /// `input` must be a NUL-terminated string. Release the result with `core_free`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn core_call(session: u64, input: *const c_char) -> *mut c_char {
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        if input.is_null() {
-            return Err(Error::new(Kind::Invalid, "Empty request."));
-        }
-        // SAFETY: non-null, and the caller promises it is NUL-terminated.
-        let input = serde_json::from_slice(unsafe { CStr::from_ptr(input) }.to_bytes())
-            .map_err(|_| Error::new(Kind::Invalid, "Invalid request."))?;
-        dispatch(session, &input)
-    }))
-    .unwrap_or_else(|_| Err(Error::new(Kind::Api, "Something went wrong in the app.")));
-    let reply = match result {
-        Ok(result) => json!({"ok": true, "result": result}),
-        Err(e) => json!({"ok": false, "kind": format!("{:?}", e.kind), "message": e.message}),
-    };
+    // SAFETY: checked for null, and the caller promises it is NUL-terminated.
+    let input = if input.is_null() { &[] } else { unsafe { CStr::from_ptr(input) }.to_bytes() };
     // JSON escapes NUL characters, so this can't fail.
-    CString::new(reply.to_string()).unwrap_or_default().into_raw()
+    CString::new(call(session, input)).unwrap_or_default().into_raw()
 }
 
 /// # Safety

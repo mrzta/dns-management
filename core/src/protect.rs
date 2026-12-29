@@ -1,6 +1,12 @@
-//! Encrypts what is stored on this PC with Windows Data Protection. Only the same Windows user can read
-//! it, and anything that was altered is rejected.
+//! Encrypts what is stored on this device, and rejects anything that was altered. On Windows that is Windows
+//! Data Protection, which only the same Windows user can open. On Android it is a key that only this app gets
+//! from the phone's keystore.
 use base64::{Engine, engine::general_purpose::STANDARD};
+
+#[cfg(windows)]
+pub const FAILED: &str = "Windows couldn't encrypt it.";
+#[cfg(not(windows))]
+pub const FAILED: &str = "This device couldn't encrypt it.";
 
 #[cfg(windows)]
 mod system {
@@ -32,12 +38,79 @@ mod system {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "android")]
 mod system {
-    /// The app only runs on Windows. Elsewhere nothing is stored rather than storing it unprotected.
+    pub use super::with_key::{run, unlock};
+}
+
+#[cfg(not(any(windows, target_os = "android")))]
+mod system {
+    /// The app doesn't run here. Nothing is stored rather than storing it unprotected.
     pub fn run(_: &[u8], _: bool) -> Option<Vec<u8>> {
         None
     }
+}
+
+/// AES-256-GCM with a key the app unlocks when it starts. Until then nothing can be stored or read.
+#[cfg(any(target_os = "android", all(target_os = "linux", test)))]
+mod with_key {
+    use aws_lc_rs::aead::{AES_256_GCM, Aad, LessSafeKey, NONCE_LEN, Nonce, UnboundKey};
+    use aws_lc_rs::rand::{SecureRandom, SystemRandom};
+    use std::sync::RwLock;
+
+    static KEY: RwLock<Option<LessSafeKey>> = RwLock::new(None);
+    /// Ties the data to its purpose, and leaves room for another format later.
+    const PURPOSE: &[u8] = b"OpsDesk NS local data v1";
+    const VERSION: u8 = 1;
+
+    pub fn unlock(key: &[u8]) -> bool {
+        let Ok(key) = UnboundKey::new(&AES_256_GCM, key) else { return false };
+        *KEY.write().unwrap_or_else(|e| e.into_inner()) = Some(LessSafeKey::new(key));
+        true
+    }
+
+    pub fn run(bytes: &[u8], protect: bool) -> Option<Vec<u8>> {
+        let key = KEY.read().unwrap_or_else(|e| e.into_inner());
+        let key = key.as_ref()?;
+        if protect {
+            let mut nonce = [0; NONCE_LEN];
+            SystemRandom::new().fill(&mut nonce).ok()?;
+            let mut text = bytes.to_vec();
+            key.seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce), Aad::from(PURPOSE), &mut text).ok()?;
+            return Some([&[VERSION], nonce.as_slice(), &text].concat());
+        }
+        let (nonce, text) = bytes.strip_prefix(&[VERSION])?.split_at_checked(NONCE_LEN)?;
+        let mut text = text.to_vec();
+        let length = key.open_in_place(Nonce::try_assume_unique_for_key(nonce).ok()?, Aad::from(PURPOSE), &mut text).ok()?.len();
+        text.truncate(length);
+        Some(text)
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn only_the_same_key_opens_unaltered_data() {
+        assert!(run(b"record", true).is_none(), "nothing is stored before the key is there");
+        assert!(!unlock(b"too short"));
+        assert!(unlock(&[7; 32]));
+        let sealed = run(b"record", true).unwrap();
+        assert!(!sealed.windows(6).any(|w| w == b"record"));
+        assert_ne!(sealed, run(b"record", true).unwrap(), "the same text never looks the same twice");
+        assert_eq!(run(&sealed, false).unwrap(), b"record");
+        for at in 0..sealed.len() {
+            let mut altered = sealed.clone();
+            altered[at] ^= 1;
+            assert!(run(&altered, false).is_none(), "byte {at} was altered");
+        }
+        assert!(run(&sealed[..5], false).is_none());
+        assert!(unlock(&[8; 32]));
+        assert!(run(&sealed, false).is_none(), "another key");
+    }
+}
+
+/// Gives this app's own key for local data, which Android keeps for it.
+#[cfg(target_os = "android")]
+pub fn unlock(key: &str) -> bool {
+    STANDARD.decode(key).is_ok_and(|key| system::unlock(&key))
 }
 
 pub fn seal(bytes: &[u8]) -> Option<Vec<u8>> {
