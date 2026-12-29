@@ -657,3 +657,27 @@ fn the_sample_account_shows_an_outside_change() {
     assert_eq!(zone["outside"][0]["before"]["count"], 2);
     assert!(client.zone(ZONE).unwrap()["outside"].as_array().unwrap().is_empty());
 }
+
+#[test]
+fn email_setup_works_next_to_a_root_cname_and_keeps_googles_older_servers() {
+    const NET: &str = "00000000000000000000000000000003";
+    let (client, _dir) = setup();
+    let all = |client: &Client| client.zone(NET).unwrap()["records"].as_array().unwrap().clone();
+    for record in all(&client) {
+        client.delete_record(NET, record["id"].as_str().unwrap(), None).unwrap();
+    }
+    client.create_record(NET, &json!({"type": "CNAME", "name": "@", "content": "site.pages.dev", "proxied": true})).unwrap();
+    let kinds = |preview: &Value| preview["add"].as_array().unwrap().iter().map(|r| r["type"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let setup = client.email_setup(NET, "google", &json!({})).unwrap();
+    let preview = client.preview_batch(NET, &setup["request"]).unwrap();
+    assert_eq!((kinds(&preview), &preview["skipped"]), (vec!["MX".into(), "TXT".into(), "TXT".into()], &json!([])));
+    client.apply_batch(NET, "Set up", &setup["request"], preview["fingerprint"].as_str().unwrap()).unwrap();
+    let clash = client.preview_batch(NET, &json!({"add": [{"type": "A", "name": "@", "content": "192.0.2.1"}]})).unwrap();
+    assert_eq!(clash["skipped"].as_array().unwrap().len(), 1);
+
+    let mx = all(&client).into_iter().find(|r| r["type"] == "MX").unwrap();
+    client.update_record(NET, mx["id"].as_str().unwrap(), &json!({"content": "aspmx.l.google.com"}), None).unwrap();
+    let again = client.email_setup(NET, "google", &json!({})).unwrap();
+    assert_eq!(again["request"], json!({"delete": [], "change": [], "add": []}));
+    assert!(!again["notes"].to_string().contains("instead of"));
+}

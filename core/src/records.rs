@@ -51,6 +51,12 @@ pub fn writable(record: &Value) -> Value {
     Value::Object(out)
 }
 
+/// Cloudflare lets a CNAME share its name with anything but another CNAME or an address.
+pub fn clash(a: &Value, b: &Value) -> bool {
+    let kinds = [a, b].map(|r| r["type"].as_str().unwrap_or_default());
+    a["name"] == b["name"] && kinds.contains(&"CNAME") && kinds.iter().all(|k| can_proxy(k))
+}
+
 /// Whether two records are the same apart from id and dates.
 pub fn same(a: &Value, b: &Value) -> bool {
     let plain = |r: &Value| {

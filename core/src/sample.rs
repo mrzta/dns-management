@@ -102,7 +102,7 @@ impl State {
                 if self.records.iter().any(|(z, r)| z == id && ["type", "name", "content"].iter().all(|f| r[f] == record[f])) {
                     return error(400, "An identical record already exists.");
                 }
-                if self.records.iter().any(|(z, r)| z == id && r["name"] == record["name"] && (r["type"] == "CNAME" || record["type"] == "CNAME")) {
+                if self.records.iter().any(|(z, r)| z == id && crate::records::clash(r, &record)) {
                     return error(400, "A CNAME record can't share its name with another record.");
                 }
                 ok(self.insert(id, record))

@@ -40,7 +40,9 @@ pub fn email(provider: &str, zone: &str, records: &[Value], values: &Value) -> R
 
     // Mail goes to one service, so other mail servers for the domain itself are replaced.
     let mail: Vec<_> = at("@").into_iter().filter(|r| r["type"] == "MX").collect();
-    let others: Vec<_> = mail.iter().filter(|r| dns_name(&text(r)) != mail_server).collect();
+    // Google's older mail servers still work, so people who use them already have nothing to change.
+    let older = |r: &&Value| provider == "google" && [".l.google.com", ".googlemail.com"].iter().any(|end| dns_name(&text(r)).ends_with(end));
+    let others: Vec<_> = mail.iter().filter(|r| dns_name(&text(r)) != mail_server && !older(r)).collect();
     delete.extend(others.iter().map(|r| r["id"].clone()));
     if !others.is_empty() {
         let names: Vec<_> = others.iter().map(|r| text(r)).collect();
@@ -78,9 +80,10 @@ pub fn email(provider: &str, zone: &str, records: &[Value], values: &Value) -> R
         add.push(json!({"type": "TXT", "name": "_dmarc", "content": "v=DMARC1; p=none"}));
     }
 
-    // Replaces whatever is at a name that belongs to the email service.
+    // Replaces only what can't stay next to the new record.
     let mut place = |record: Value| {
-        let existing = at(record["name"].as_str().unwrap_or_default());
+        let in_the_way: &[&str] = if record["type"] == "TXT" { &["TXT", "CNAME"] } else { &["A", "AAAA", "CNAME"] };
+        let existing: Vec<_> = at(record["name"].as_str().unwrap_or_default()).into_iter().filter(|r| in_the_way.iter().any(|t| r["type"] == *t)).collect();
         let same = |r: &&&Value| r["type"] == record["type"] && if record["type"] == "TXT" { text(r) == record["content"] } else { dns_name(&text(r)) == record["content"] };
         if existing.iter().find(same).is_none() {
             delete.extend(existing.iter().map(|r| r["id"].clone()));

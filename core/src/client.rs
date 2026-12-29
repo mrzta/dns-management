@@ -532,8 +532,8 @@ impl Client {
             let stays = current.iter().filter(|r| !plan.remove.iter().any(|x| x["id"] == r["id"]));
             if stays.clone().any(|r| records::same(r, &record)) || plan.add.iter().any(|r| records::same(r, &record)) {
                 skip(&record, "already there");
-            } else if stays.clone().any(|r| r["name"] == record["name"] && (r["type"] == "CNAME" || record["type"] == "CNAME")) {
-                skip(&record, "a CNAME can't share its name with another record");
+            } else if stays.clone().any(|r| records::clash(r, &record)) {
+                skip(&record, "a CNAME can't share its name with an address or another CNAME");
             } else {
                 plan.add.push(record);
             }
