@@ -36,7 +36,7 @@ impl History {
             if let Some(dir) = self.file.parent() {
                 fs::create_dir_all(dir)?;
             }
-            let sealed = protect::seal_line(&line.to_string()).ok_or_else(|| std::io::Error::other("Windows couldn't encrypt it."))?;
+            let sealed = protect::seal_line(&line.to_string()).ok_or_else(|| std::io::Error::other(protect::FAILED))?;
             let mut file = OpenOptions::new().create(true).append(true).open(&self.file)?;
             // One write, on a line of its own, even if an earlier write was cut short.
             file.write_all(format!("\n{sealed}\n").as_bytes())?;
