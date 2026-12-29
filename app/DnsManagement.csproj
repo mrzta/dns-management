@@ -8,7 +8,7 @@
     <AssemblyName>OpsDeskNs</AssemblyName>
     <Product>OpsDesk NS</Product>
     <Company>OpsDesk</Company>
-    <Version>1.3.0</Version>
+    <Version>1.4.0</Version>
     <DefineConstants Condition="'$(ForStore)' == 'true'">$(DefineConstants);STORE</DefineConstants>
     <Platforms>x64</Platforms>
     <Platform>x64</Platform>

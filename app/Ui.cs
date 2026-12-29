@@ -1,5 +1,8 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Shapes;
 
 namespace DnsManagement;
 
@@ -9,6 +12,13 @@ internal static class Ui
 
     public static TextBlock Text(string text, string style = "Quiet") =>
         new() { Text = text, Style = Style(style), TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+
+    public static TextBlock Heading(string text)
+    {
+        var block = Text(text, "SubtitleTextBlockStyle");
+        AutomationProperties.SetHeadingLevel(block, AutomationHeadingLevel.Level2);
+        return block;
+    }
 
     public static Button Button(string text, Func<Task> onClick, bool accent = false)
     {
@@ -54,9 +64,24 @@ internal static class Ui
         try
         {
             dialog.XamlRoot = root;
+            NameAccount(dialog);
             return await dialog.ShowAsync();
         }
         finally { _dialogOpen = false; }
+    }
+
+    /// <summary>Puts the account's name and colour at the top of every question, so nobody changes the wrong one.</summary>
+    private static void NameAccount(ContentDialog dialog)
+    {
+        if (Session.Current?.Account is not { } account || dialog.Title is not string title) return;
+        var chip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        chip.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = AccountColours.BrushOf(account), VerticalAlignment = VerticalAlignment.Center });
+        chip.Children.Add(new TextBlock { Text = account.Label, Style = Style("Quiet"), FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
+        var panel = new StackPanel { Spacing = 4 };
+        panel.Children.Add(chip);
+        panel.Children.Add(new TextBlock { Text = title, TextWrapping = TextWrapping.Wrap });
+        dialog.Title = panel;
+        AutomationProperties.SetName(dialog, $"{title} Account: {account.Label}");
     }
 
     public static async Task TellAsync(XamlRoot? root, string title, string message) =>
@@ -68,6 +93,14 @@ internal static class Ui
         bar.IsOpen = false;
         (bar.Severity, bar.Message) = (severity, message);
         bar.IsOpen = true;
+    }
+
+    /// <summary>Changes a text that screen readers should read out when it changes.</summary>
+    public static void Update(TextBlock block, string text)
+    {
+        if (block.Text == text) return;
+        block.Text = text;
+        (FrameworkElementAutomationPeer.FromElement(block) ?? FrameworkElementAutomationPeer.CreatePeerForElement(block))?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     /// <summary>Asks before something risky. Cancel is always the default.</summary>

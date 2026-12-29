@@ -7,11 +7,16 @@ Part of [OpsDesk](https://opsdesk.tools).
 A Windows app for managing Cloudflare domains safely. Paste your Cloudflare key once, and your domains, records and everything else your key can reach load by themselves.
 
 - **Records:** add, edit, delete, filter, export, and search across all domains.
+- **Several records at once:** delete them, change the proxy or TTL, or copy them to another domain. You see every change first, they happen together, and one click undoes them all.
+- **Email setup:** adds the records Google Workspace or Microsoft 365 needs, and keeps the ones you already have where they fit.
+- **Alerts:** tells you when records were changed outside the app, and what changed. It checks when you open the app and every 15 minutes while it's open.
+- **Overview:** all your accounts on one page, with what needs attention and what changed recently.
 - **Undo:** record, setting and DNSSEC changes can be undone from History. Every change is logged on your PC before it is sent, and if it can't be logged, it isn't made. Changes made from the advanced "All features" page are logged but can't be undone automatically.
-- **Restore:** the app keeps local copies of each domain's records, shows what changed, and can go back. The copies also open offline.
+- **Restore:** the app keeps local copies of each domain's records, shows what changed, and can go back. The copies also open offline. Copies and history are encrypted for your Windows user.
 - **Health:** plain explanations of common problems, such as missing email protection or an exposed server, with fixes where they are safe.
 - **All Cloudflare features:** a searchable list of the operations in Cloudflare's API. When your key lacks access, it names the permission to add. Plans, payments and domain purchases are left out on purpose.
-- **Several accounts:** save a key for each Cloudflare account and switch between them. Each keeps its own history and copies.
+- **Several accounts:** save a key for each Cloudflare account and switch between them. Each keeps its own history and copies, and has its own name and colour, shown in every confirmation.
+- **Accessible:** works with only a keyboard, and is checked against Microsoft's accessibility rules on every update.
 - **Sample data:** try everything without a key.
 
 This is an independent project. It isn't made or endorsed by Cloudflare.
@@ -56,6 +61,6 @@ dotnet build app -c Release
 | `tools/` | Generators for the feature list, icons and notices, and the release script |
 | `.githooks/` | Blocks commits and pushes that contain keys or private data |
 
-Test with `cargo test` in `core/`, `pwsh app/test-ui.ps1` `pwsh app/test-mcp.ps1`, `pwsh tools/test-install.ps1 -Kind exe` and `sh .githooks/test.sh`. They use a pretend account and never touch Cloudflare.
+Test with `cargo test` in `core/`, `pwsh app/test-ui.ps1`, `pwsh app/test-accessibility.ps1`, `pwsh app/test-mcp.ps1`, `pwsh tools/test-install.ps1 -Kind exe` and `sh .githooks/test.sh`. They use a pretend account and never touch Cloudflare.
 
 Debug builds read `cfkey.txt` from this folder if it exists. Release builds never do.

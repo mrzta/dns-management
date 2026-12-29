@@ -136,6 +136,7 @@ fn edits_never_overwrite_someone_elses_change() {
 #[test]
 fn nothing_changes_when_history_cannot_be_saved() {
     let (_, dir) = setup();
+    std::fs::remove_dir_all(&dir.0).unwrap(); // the sample account starts with a saved copy
     std::fs::write(&dir.0, "a file where the folder should be").unwrap();
     let client = Client::sample(&dir.0);
     let before = essence(&client);
@@ -647,4 +648,12 @@ fn email_setups_replace_what_they_must_and_keep_the_rest() {
     }
     client.create_record(ZONE, &json!({"type": "TXT", "name": "@", "content": "v=spf1 -all"})).unwrap();
     assert!(client.email_setup(ZONE, "google", &json!({})).unwrap_err().message.contains("more than one SPF"));
+}
+
+#[test]
+fn the_sample_account_shows_an_outside_change() {
+    let (client, _dir) = setup();
+    let zone = client.zone("00000000000000000000000000000002").unwrap();
+    assert_eq!(zone["outside"][0]["before"]["count"], 2);
+    assert!(client.zone(ZONE).unwrap()["outside"].as_array().unwrap().is_empty());
 }

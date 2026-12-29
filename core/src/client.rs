@@ -92,7 +92,17 @@ impl Client {
     }
 
     pub fn sample(data_dir: &Path) -> Self {
-        Self::with(Arc::new(SampleAccount::new()), false, data_dir)
+        let client = Self::with(Arc::new(SampleAccount::new()), false, data_dir);
+        // As if example.org was last looked at yesterday, and someone has changed it since.
+        const CHANGED: &str = "00000000000000000000000000000002";
+        if client.snapshots.latest(CHANGED).is_none() && let Ok(mut records) = client.get_all(&format!("zones/{CHANGED}/dns_records"), 500) {
+            records.retain(|r| r["type"] != "AAAA");
+            for record in records.iter_mut().filter(|r| r["name"] == "nas.example.org") {
+                record["content"] = json!("192.168.1.4");
+            }
+            client.snapshots.seed(CHANGED, &records);
+        }
+        client
     }
 
     fn with(transport: Arc<dyn Transport>, global_key: bool, data_dir: &Path) -> Self {

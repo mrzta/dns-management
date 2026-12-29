@@ -97,7 +97,7 @@ public sealed partial class ExplorePage : Page
         Form.Children.Clear();
         var path = (string)operation["path"]!;
         var readOnly = (string)operation["method"]! == "GET";
-        Form.Children.Add(Ui.Text((string)operation["title"]!, "SubtitleTextBlockStyle"));
+        Form.Children.Add(Ui.Heading((string)operation["title"]!));
         if ((string?)operation["help"] is { } help) Form.Children.Add(Ui.Text(help));
         if (operation["needs"] is JsonArray { Count: > 0 } needs) Form.Children.Add(Ui.Text($"Needs one of these permissions: {string.Join(", ", needs.Select(n => (string?)n))}"));
         if ((bool?)operation["upload"] == true)

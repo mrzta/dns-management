@@ -86,6 +86,13 @@ impl Snapshots {
         true
     }
 
+    /// For the sample account: a copy from yesterday.
+    pub fn seed(&self, zone_id: &str, records: &[Value]) {
+        const DAY: u64 = 24 * 60 * 60 * 1000;
+        let time = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64).saturating_sub(DAY);
+        let _ = write(&self.path(zone_id, time), &json!({"time": time, "records": records, "dnssec": null}));
+    }
+
     /// Newest first.
     pub fn list(&self, zone_id: &str) -> Vec<Value> {
         self.times(zone_id).into_iter().rev().filter_map(|t| {

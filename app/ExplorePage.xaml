@@ -6,7 +6,7 @@
     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
     <Grid.ColumnDefinitions><ColumnDefinition Width="340" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
     <StackPanel Grid.ColumnSpan="2">
-      <TextBlock Text="All features (advanced)" Style="{StaticResource TitleTextBlockStyle}" />
+      <TextBlock Text="All features (advanced)" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
       <TextBlock Text="Cloudflare's full list of features, for people who know what they need. Viewing is always safe, and every change asks you first. Results appear as Cloudflare sends them. Plans, payments and domain purchases are only on Cloudflare's website." Style="{StaticResource Quiet}" />
     </StackPanel>
     <Grid Grid.Row="1" RowSpacing="8">

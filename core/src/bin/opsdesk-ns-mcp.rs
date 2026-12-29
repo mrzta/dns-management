@@ -83,12 +83,12 @@ mod desktop {
 fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let email = || std::env::var("CLOUDFLARE_EMAIL").ok();
-    let (key, email, id) = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
-        ["--sample"] => return serve(&Client::sample(&std::env::temp_dir().join(format!("opsdesk-ns-mcp-{}", std::process::id())))),
-        ["--key-file", file] => (std::fs::read_to_string(file).map_err(|_| "Couldn't read the key file.")?, email(), String::new()),
+    let (key, email, id, name) = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["--sample"] => return serve(&Client::sample(&std::env::temp_dir().join(format!("opsdesk-ns-mcp-{}", std::process::id()))), None),
+        ["--key-file", file] => (std::fs::read_to_string(file).map_err(|_| "Couldn't read the key file.")?, email(), String::new(), None),
         ["--account", name] => from_app(Some(name))?,
         [] => match std::env::var("CLOUDFLARE_API_TOKEN") {
-            Ok(key) => (key, email(), String::new()),
+            Ok(key) => (key, email(), String::new(), None),
             Err(_) => from_app(None)?,
         },
         _ => return Err("Usage: opsdesk-ns-mcp [--account NAME | --key-file PATH | --sample]".into()),
@@ -99,18 +99,18 @@ fn run() -> Result<(), String> {
     if !id.is_empty() {
         folder = folder.join("accounts").join(id);
     }
-    serve(&Client::connect(key.trim_start_matches('\u{feff}'), email.as_deref(), &folder).map_err(|e| e.message)?)
+    serve(&Client::connect(key.trim_start_matches('\u{feff}'), email.as_deref(), &folder).map_err(|e| e.message)?, name)
 }
 
-fn from_app(name: Option<&str>) -> Result<(String, Option<String>, String), String> {
+fn from_app(name: Option<&str>) -> Result<(String, Option<String>, String, Option<String>), String> {
     let (accounts, mut keys): (Vec<_>, Vec<_>) = desktop::saved().into_iter().unzip();
     let chosen = choose(&accounts, name)?;
     let account = accounts[chosen].clone();
-    Ok((keys.swap_remove(chosen), account.email, account.id))
+    Ok((keys.swap_remove(chosen), account.email, account.id, Some(account.name)))
 }
 
-fn serve(client: &Client) -> Result<(), String> {
-    Server { client, approve: &desktop::approve }.serve(std::io::stdin().lock(), std::io::stdout().lock()).map_err(|e| e.to_string())
+fn serve(client: &Client, account: Option<String>) -> Result<(), String> {
+    Server { client, approve: &desktop::approve, account }.serve(std::io::stdin().lock(), std::io::stdout().lock()).map_err(|e| e.to_string())
 }
 
 fn main() {

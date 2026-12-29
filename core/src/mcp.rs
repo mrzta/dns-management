@@ -8,6 +8,8 @@ pub struct Server<'a> {
     pub client: &'a Client,
     /// Asks the person. The assistant has no way to answer this itself.
     pub approve: &'a dyn Fn(&str) -> bool,
+    /// Shown in every question when the person has named accounts.
+    pub account: Option<String>,
 }
 
 /// An account the desktop app saved. The format is written by app/KeyStore.cs.
@@ -125,6 +127,10 @@ impl Server<'_> {
     }
 
     fn ask(&self, question: String) -> Result<(), Error> {
+        let question = match &self.account {
+            Some(name) => format!("Account: {}\n\n{question}", shown(name)?),
+            None => question,
+        };
         if (self.approve)(&question) { Ok(()) } else { Err(Error::new(Kind::Permission, "The person said no, so nothing was changed. Don't try again unless they ask.")) }
     }
 

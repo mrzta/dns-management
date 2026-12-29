@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
@@ -22,7 +23,7 @@ public sealed partial class AccountPage : Page
             foreach (var account in KeyStore.Accounts()) Cards.Children.Add(AccountCard(session, account));
             Cards.Children.Add(Ui.Card("\uE710", "Use another Cloudflare account", "Each account keeps its own domains, history and copies.",
                 Ui.Button("Add account", () => { App.Window.ShowStart(new StartRequest(Adding: true)); return Task.CompletedTask; })));
-            Cards.Children.Add(Ui.Text(session.Account!.Label, "SubtitleTextBlockStyle"));
+            Cards.Children.Add(Ui.Heading(session.Account!.Label));
         }
         var (title, detail) = session.IsSample ? ("Sample data", "Nothing here is real, and changes disappear when you close the app.")
             : session.IsOffline ? ("Offline copy", "You're looking at the copy saved on this PC. Reopen the app when you're online to make changes.")
@@ -71,9 +72,15 @@ public sealed partial class AccountPage : Page
     {
         var box = new TextBox { Text = account.Label, MaxLength = 60, Header = "Name" };
         AutomationProperties.SetAutomationId(box, "AccountName");
-        var dialog = new ContentDialog { Title = "Rename account", Content = box, PrimaryButtonText = "Save", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary };
+        var colour = new ComboBox { Header = "Colour", ItemsSource = AccountColours.Names, SelectedIndex = AccountColours.IndexOf(account), HorizontalAlignment = HorizontalAlignment.Stretch };
+        AutomationProperties.SetAutomationId(colour, "AccountColour");
+        var panel = new StackPanel { Spacing = 12 };
+        panel.Children.Add(box);
+        panel.Children.Add(colour);
+        var dialog = new ContentDialog { Title = "Name and colour", Content = panel, PrimaryButtonText = "Save", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary };
         box.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = box.Text.Trim().Length > 0;
         if (await Ui.ShowAsync(dialog, XamlRoot) != ContentDialogResult.Primary) return;
+        AccountColours.Choose(account, colour.SelectedIndex);
         var renamed = KeyStore.Rename(account, box.Text);
         if (account == session.Account)
         {

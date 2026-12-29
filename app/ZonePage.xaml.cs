@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -17,6 +18,7 @@ public sealed partial class ZonePage : Page
     private Zone _zone = null!;
     private bool _featuresLoaded;
     private string? _undoId;
+    private Zone? _undoZone;
 
     public ZonePage() => InitializeComponent();
 
@@ -44,7 +46,8 @@ public sealed partial class ZonePage : Page
     {
         var status = (string?)_zone.Info["status"] == "active" ? "Active" : "Not active yet";
         Summary.Text = _zone.Loaded ? $"{status}, {_zone.Records.Count} records{(_zone.CanEdit ? "" : ", view only")}" : _zone.Error ?? "Loading...";
-        AddButton.IsEnabled = _zone.Loaded && _zone.CanEdit;
+        AddButton.IsEnabled = SelectButton.IsEnabled = EmailButton.IsEnabled = _zone.Loaded && _zone.CanEdit;
+        ShowOutside();
         if (_zone.Error is not null) Say(_zone.Error, InfoBarSeverity.Error);
         else if (!_zone.HasLocalCopy) Say("Couldn't save a copy of this domain on this PC, so Restore won't include how it is now. Check your free disk space.", InfoBarSeverity.Warning);
         HealthTab.Text = _zone.Warnings > 0 ? $"Health ({_zone.Warnings})" : "Health";
@@ -65,11 +68,21 @@ public sealed partial class ZonePage : Page
             .Where(r => (type == AllTypes || r.Type == type) && (Has(r.FullName) || Has(r.Value) || Has(r.Comment))).ToList();
         var scroller = FindScroller(List);
         var offset = scroller?.VerticalOffset ?? 0;
+        var focused = FocusedRow();
         List.ItemsSource = rows;
         if (offset > 0) DispatcherQueue.TryEnqueue(() => scroller!.ChangeView(null, offset, null, true)); // keep their place
+        if (focused >= 0 && rows.Count > 0) DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => (List.ContainerFromIndex(Math.Min(focused, rows.Count - 1)) as Control)?.Focus(FocusState.Programmatic));
         NoRecords.Text = _zone.Records.Count == 0 ? "No records yet. Choose Add record to create the first one." : "Nothing matches your filter.";
         NoRecords.Visibility = _zone.Loaded && rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         bool Has(string value) => value.Contains(text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The row the keyboard is in, or -1.</summary>
+    private int FocusedRow()
+    {
+        var at = XamlRoot is null ? null : FocusManager.GetFocusedElement(XamlRoot) as DependencyObject;
+        while (at is not null and not ListViewItem) at = VisualTreeHelper.GetParent(at);
+        return at is null ? -1 : List.IndexFromContainer(at);
     }
 
     private static ScrollViewer? FindScroller(DependencyObject parent)
@@ -132,12 +145,12 @@ public sealed partial class ZonePage : Page
             var available = features.Where(f => (string?)f["state"] == "available").ToList();
             var locked = features.Where(f => (string?)f["state"] == "locked").ToList();
             var failed = features.Where(f => (string?)f["state"] == "error").ToList();
-            FeatureList.Children.Add(Ui.Text("Ready to use", "SubtitleTextBlockStyle"));
+            FeatureList.Children.Add(Ui.Heading("Ready to use"));
             FeatureList.Children.Add(Ui.Card("\uE8A5", "DNS records", _zone.CanEdit ? "View and edit" : "View only"));
             foreach (var feature in available) FeatureList.Children.Add(FeatureView(feature));
             foreach (var feature in failed) FeatureList.Children.Add(Ui.Card("\uE783", (string)feature["title"]!, (string?)feature["data"] ?? ""));
             if (locked.Count == 0) return;
-            FeatureList.Children.Add(Ui.Text("Locked", "SubtitleTextBlockStyle"));
+            FeatureList.Children.Add(Ui.Heading("Locked"));
             FeatureList.Children.Add(Ui.Text("Your key doesn't include these. To unlock one, edit your key on Cloudflare and add the permission shown, then refresh."));
             FeatureList.Children.Add(new HyperlinkButton { Content = "Edit my key on Cloudflare", NavigateUri = new("https://dash.cloudflare.com/profile/api-tokens") });
             foreach (var feature in locked) FeatureList.Children.Add(Ui.Card("\uE72E", (string)feature["title"]!, $"Needs the \"{(string?)feature["permission"]}\" permission"));
@@ -212,11 +225,9 @@ public sealed partial class ZonePage : Page
     {
         JsonNode? diff = null;
         if (!await RunAsync(async () => diff = await _session.CallAsync("compare", ("zone_id", _zone.Id), ("snapshot_id", id)))) return;
-        var lines = diff!["add"]!.AsArray().Select(r => "Add back  " + Line(r!))
-            .Concat(diff["change"]!.AsArray().Select(c => $"Change  {Line(c!["from"]!)}\n{RecordRow.Changes(c["changes"])}"))
-            .Concat(diff["remove"]!.AsArray().Select(r => "Delete  " + Line(r!))).ToList();
+        var lines = DiffLines(diff!, _zone, "Add back", "Change", "Delete");
         var count = lines.Count;
-        var skipped = diff["skipped"]!.AsArray().Select(r => "  " + Line(r!)).ToList();
+        var skipped = diff!["skipped"]!.AsArray().Select(r => "  " + Line(r!, _zone)).ToList();
         if (skipped.Count > 0) lines.Add("Different, but managed by Cloudflare, so this app can't restore them:\n" + string.Join("\n", skipped));
         if (count == 0)
         {
@@ -231,13 +242,6 @@ public sealed partial class ZonePage : Page
         });
         await RunAsync(() => _session.LoadAsync(_zone));
         await ShowRestoreAsync();
-
-        string Line(JsonNode record)
-        {
-            var row = new RecordRow(record, _zone);
-            var value = row.Value.Length > 80 ? row.Value[..80] + "..." : row.Value;
-            return $"{row.Type} {row.Name}  {value}";
-        }
     }
 
     private async Task ClearCacheAsync()
@@ -282,9 +286,9 @@ public sealed partial class ZonePage : Page
         finally { Busy.IsActive = false; }
     }
 
-    private void Say(string message, InfoBarSeverity severity = InfoBarSeverity.Success, string? undoId = null)
+    private void Say(string message, InfoBarSeverity severity = InfoBarSeverity.Success, string? undoId = null, Zone? undoZone = null)
     {
-        _undoId = undoId;
+        (_undoId, _undoZone) = (undoId, undoZone);
         UndoButton.Visibility = undoId is null ? Visibility.Collapsed : Visibility.Visible;
         Ui.Announce(Notice, severity, message);
     }
@@ -321,8 +325,9 @@ public sealed partial class ZonePage : Page
         await RunAsync(async () =>
         {
             await _session.CallAsync("undo", ("history_id", id));
+            var zone = _undoZone ?? _zone; // records may have been copied to another domain
             Say("Undone.");
-            await _session.LoadAsync(_zone);
+            await _session.LoadAsync(zone);
         });
     }
 
