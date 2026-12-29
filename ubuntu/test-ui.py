@@ -260,6 +260,22 @@ def records():
     start()
     see("Connect to Cloudflare")
     step("sign-in page", "01-connect")
+    run("xdotool", "windowminimize", window())
+    time.sleep(1)
+    assert not window(), "the window should be minimized"
+    try:
+        subprocess.run(["snap", "run", APP, "--pretend"], check=True, timeout=20)
+    except subprocess.TimeoutExpired:
+        fail("Opening the app again opens a second one.")
+    end = time.time() + 10
+    while not window():
+        if time.time() > end:
+            fail("Opening the app again doesn't bring its window back.")
+        time.sleep(0.3)
+    desktop = Atspi.get_desktop(0)
+    names = [desktop.get_child_at_index(i).get_name() for i in range(desktop.get_child_count())]
+    assert names.count(APP) == 1, names
+    step("opening it again shows the same window")
     fill("Cloudflare key", "not a key")
     click("Connect")
     see("doesn't look like a Cloudflare key")

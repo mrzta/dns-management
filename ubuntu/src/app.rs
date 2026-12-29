@@ -102,7 +102,10 @@ impl App {
         let switcher = gtk::MenuButton::builder().margin_start(12).margin_end(12).margin_bottom(6).visible(false).build();
 
         let more = gio::Menu::new();
-        more.append(Some("Look for a newer version"), Some("win.newer"));
+        // The Snap Store updates by itself. A snap that was installed from a file has a revision such as x1, and stays as it is.
+        if std::env::var("SNAP_REVISION").is_ok_and(|r| r.starts_with('x')) {
+            more.append(Some("Look for a newer version"), Some("win.newer"));
+        }
         more.append(Some("Keyboard shortcuts"), Some("win.shortcuts"));
         more.append(Some("About OpsDesk NS"), Some("win.about"));
         let header = adw::HeaderBar::builder().title_widget(&menu_title).build();

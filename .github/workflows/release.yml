@@ -215,6 +215,13 @@ jobs:
         run: |
           (cd ubuntu && cargo test --release --locked)
           bash ubuntu/pack.sh
+      # Fails when the snap needs something that the store only allows after a review.
+      - name: Ask what the Snap Store would say
+        run: |
+          sudo snap install review-tools
+          mkdir -p ~/snap/review-tools/common
+          cp ubuntu/OpsDeskNs-ubuntu.snap ~/snap/review-tools/common/
+          review-tools.snap-review ~/snap/review-tools/common/OpsDeskNs-ubuntu.snap
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ubuntu

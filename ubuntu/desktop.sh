@@ -9,6 +9,7 @@ export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
 # The usual portal needs GNOME Shell, which isn't here.
 mkdir -p ~/.config/xdg-desktop-portal
 printf '[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.Secret=gnome-keyring\n' > ~/.config/xdg-desktop-portal/portals.conf
+mkdir -p ~/.config/gtk-4.0 && printf '[Settings]\ngtk-font-name=Ubuntu Sans 11\n' > ~/.config/gtk-4.0/settings.ini # as on Ubuntu
 Xvfb :77 -screen 0 1280x860x24 > /dev/null 2>&1 &
 sleep 2
 systemctl --user import-environment DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE GDK_BACKEND

@@ -23,13 +23,6 @@ icon: data/tools.opsdesk.ns.svg
 platforms:
   amd64:
 
-slots:
-  # Lets the app own its name, so that opening it twice shows the same window.
-  own-name:
-    interface: dbus
-    bus: session
-    name: tools.opsdesk.ns
-
 apps:
   opsdesk-ns:
     command: bin/opsdesk-ns
@@ -37,7 +30,6 @@ apps:
     common-id: tools.opsdesk.ns
     desktop: share/applications/tools.opsdesk.ns.desktop
     plugs: [network]
-    slots: [own-name]
 
 parts:
   opsdesk-ns:

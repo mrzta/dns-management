@@ -8,6 +8,7 @@ mod keyring;
 mod overview;
 mod session;
 mod shown;
+mod single;
 mod start;
 mod ui;
 mod vault;
@@ -25,8 +26,9 @@ pub const VERSION: &str = match option_env!("OPSDESK_NS_VERSION") {
 fn main() -> glib::ExitCode {
     // For the automated tests: pretend accounts, away from the person's own ones.
     let pretend = std::env::args().any(|a| a == "--pretend");
-    let flags = if pretend { gio::ApplicationFlags::NON_UNIQUE } else { gio::ApplicationFlags::default() };
-    let app = adw::Application::builder().application_id(ID).flags(flags).build();
+    let Some(turn) = single::first(pretend) else { return glib::ExitCode::SUCCESS };
+    let turn = std::cell::RefCell::new(Some(turn));
+    let app = adw::Application::builder().application_id(ID).flags(gio::ApplicationFlags::NON_UNIQUE).build();
     glib::set_application_name("OpsDesk NS");
     app.connect_startup(|app| {
         ui::style();
@@ -34,9 +36,11 @@ fn main() -> glib::ExitCode {
             app.set_accels_for_action(action, &[keys]);
         }
     });
-    app.connect_activate(move |app| match app.active_window() {
-        Some(window) => window.present(),
-        None => app::App::open(app, pretend),
+    app.connect_activate(move |app| {
+        app::App::open(app, pretend);
+        if let Some(turn) = turn.take() {
+            turn.watch(app);
+        }
     });
     app.run_with_args::<&str>(&[])
 }
