@@ -37,7 +37,7 @@ pub struct ZonePage {
     none: gtk::Label,
     ticks: gtk::ColumnViewColumn,
     ticked: RefCell<BTreeSet<String>>,
-    bar: gtk::ActionBar,
+    bar: gtk::Revealer,
     chosen: gtk::Label,
     need_any: RefCell<Vec<gtk::Widget>>,
     need_proxy: RefCell<Vec<gtk::Widget>>,
@@ -105,7 +105,7 @@ impl ZonePage {
         let me = Rc::new(Self {
             app: app.clone(), session, page, title, busy, working: Cell::new(0), stack, add, export, select, email, filter: filter_box, kinds,
             outside: adw::Banner::builder().use_markup(false).button_label("See changes").build(), problem: adw::Banner::builder().use_markup(false).build(),
-            rows: gio::ListStore::new::<glib::BoxedAnyObject>(), none, ticks, ticked: RefCell::default(), bar: gtk::ActionBar::builder().revealed(false).build(), chosen,
+            rows: gio::ListStore::new::<glib::BoxedAnyObject>(), none, ticks, ticked: RefCell::default(), bar: gtk::Revealer::builder().transition_type(gtk::RevealerTransitionType::SlideUp).build(), chosen,
             need_any: RefCell::default(), need_proxy: RefCell::default(), health: ui::Sheet::new(), features: ui::Sheet::new(), features_loaded: Cell::new(false), copies: ui::Sheet::new(), zone,
         });
 
@@ -259,11 +259,17 @@ impl ZonePage {
 
     // ---- Records --------------------------------------------------------------------------------
 
-    fn records(self: &Rc<Self>) -> gtk::Box {
+    fn records(self: &Rc<Self>) -> adw::BreakpointBin {
         let tools = gtk::Box::builder().spacing(8).margin_top(6).margin_bottom(6).margin_start(12).margin_end(12).build();
-        for widget in [self.filter.upcast_ref::<gtk::Widget>(), self.kinds.upcast_ref(), self.select.upcast_ref(), self.email.upcast_ref()] {
-            tools.append(widget);
-        }
+        let pair = |a: &gtk::Widget, b: &gtk::Widget| {
+            let line = gtk::Box::builder().spacing(8).build();
+            line.append(a);
+            line.append(b);
+            tools.append(&line);
+            line
+        };
+        pair(self.filter.upcast_ref(), self.kinds.upcast_ref()).set_hexpand(true);
+        pair(self.select.upcast_ref(), self.email.upcast_ref());
         self.kinds.connect_selected_notify({
             let me = self.clone();
             move |_| me.show_rows()
@@ -291,15 +297,20 @@ impl ZonePage {
 
         // A narrow window has no room for everything.
         let bin = adw::BreakpointBin::builder().width_request(300).height_request(200).vexpand(true).build();
+        let whole = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
         let narrow = adw::Breakpoint::new(adw::BreakpointCondition::new_length(adw::BreakpointConditionLengthType::MaxWidth, 620.0, adw::LengthUnit::Sp));
         for column in [&proxy, &ttl] {
             narrow.add_setter(column, "visible", Some(&false.to_value()));
         }
+        narrow.add_setter(&tools, "orientation", Some(&gtk::Orientation::Vertical.to_value()));
         bin.add_breakpoint(narrow);
-        let over = gtk::Overlay::builder().child(&gtk::ScrolledWindow::builder().child(&table).build()).build();
+        let over = gtk::Overlay::builder().vexpand(true).child(&gtk::ScrolledWindow::builder().child(&table).build()).build();
         self.none.set_valign(gtk::Align::Start);
         over.add_overlay(&self.none);
-        bin.set_child(Some(&over));
+        whole.append(&tools);
+        whole.append(&over);
+        whole.append(&self.bar);
+        bin.set_child(Some(&whole));
 
         self.fill_bar();
         self.select.connect_toggled({
@@ -308,16 +319,12 @@ impl ZonePage {
                 let on = button.is_active();
                 button.set_label(if on { "Done" } else { "Select" });
                 me.ticks.set_visible(on);
-                me.bar.set_revealed(on);
+                me.bar.set_reveal_child(on);
                 me.ticked.borrow_mut().clear();
                 me.show_rows();
             }
         });
-        let whole = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
-        whole.append(&tools);
-        whole.append(&bin);
-        whole.append(&self.bar);
-        whole
+        bin
     }
 
     fn tick_factory(self: &Rc<Self>) -> gtk::SignalListItemFactory {
@@ -417,11 +424,12 @@ impl ZonePage {
     // ---- Several records ------------------------------------------------------------------------------
 
     fn fill_bar(self: &Rc<Self>) {
-        self.bar.pack_start(&self.chosen);
+        let line = adw::WrapBox::builder().child_spacing(8).line_spacing(8).align(0.0).margin_top(8).margin_bottom(8).margin_start(12).margin_end(12).build();
+        line.append(&self.chosen);
         let add = |label: &str, about: Option<&str>, act: fn(&Rc<Self>)| {
             let me = self.clone();
             let button = ui::button(label, about, move || act(&me));
-            self.bar.pack_start(&button);
+            line.append(&button);
             button.upcast::<gtk::Widget>()
         };
         add("Select all", None, |me| {
@@ -447,8 +455,12 @@ impl ZonePage {
             list.append(&choice);
         }
         let ttl = gtk::MenuButton::builder().label("TTL").popover(&popover).direction(gtk::ArrowType::Up).build();
-        self.bar.pack_start(&ttl);
+        line.append(&ttl);
         let copy = add("Copy to...", None, |me| me.copy_chosen());
+        let below = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
+        below.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        below.append(&line);
+        self.bar.set_child(Some(&below));
         *self.need_any.borrow_mut() = vec![delete, ttl.upcast(), copy];
         *self.need_proxy.borrow_mut() = vec![on, off];
     }

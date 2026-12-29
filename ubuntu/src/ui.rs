@@ -63,6 +63,7 @@ pub fn chip(account: &Account) -> gtk::Box {
 pub fn button(text: &str, about: Option<&str>, click: impl Fn() + 'static) -> gtk::Button {
     let button = gtk::Button::builder().label(text).valign(gtk::Align::Center).build();
     if let Some(about) = about {
+        button.reset_relation(gtk::AccessibleRelation::LabelledBy); // or the text on it would win
         button.update_property(&[Property::Label(&format!("{text}: {about}"))]);
     }
     button.connect_clicked(move |_| click());

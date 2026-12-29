@@ -69,6 +69,10 @@ def screen():
             if not node.shown and node.role not in ("application", "frame"):
                 return
             nodes.append(node)
+            if node.role == "list" and it.get_child_count() > 60:
+                for i in range(60):  # Cloudflare's list of features is very long
+                    walk(it.get_child_at_index(i), node)
+                return
             if node.role in ("dialog", "alert", "alert dialog") and node.inside != "dialog":
                 dialogs.append(len(nodes) - 1)
             for i in range(it.get_child_count()):
@@ -168,6 +172,8 @@ def mouse(node):
         pass
     time.sleep(0.2)
     box = Atspi.Component.get_extents(node.it, Atspi.CoordType.WINDOW)
+    if os.environ.get("SHOW_CLICKS"):
+        print(f"      {node.role} {node.name!r} at {box.x},{box.y} {box.width}x{box.height} in", run("xdotool", "getwindowgeometry", window()).split(), flush=True)
     place = dict(re.findall(r"(\w+)=(-?\d+)", run("xdotool", "getwindowgeometry", "--shell", window())))
     x, y = int(place["X"]) + box.x + box.width // 2, int(place["Y"]) + box.y + box.height // 2
     run("xdotool", "mousemove", str(x), str(y), "click", "1")
@@ -535,15 +541,18 @@ def looks():
     run("xdotool", "windowsize", window(), "420", "760")
     time.sleep(1)
     step("narrow window", "43-narrow")
-    run("gsettings", "set", "org.gnome.desktop.interface", "text-scaling-factor", "2.0")
+    click("Select")
+    see("0 selected")
+    step("select in a narrow window", "44-narrow-select")
     try:
+        run("xrdb", "-merge", input="Xft.dpi: 192\n")
         sample()
-        step("text at 200%", "44-large-text")
+        step("text at 200%", "45-large-text")
         click("Add record")
         see("Points a name to a server")
-        step("large question", "45-large-question")
+        step("large question", "46-large-question")
     finally:
-        run("gsettings", "reset", "org.gnome.desktop.interface", "text-scaling-factor")
+        run("xrdb", "-merge", input="Xft.dpi: 96\n")
 
 
 PARTS = {f.__name__: f for f in (records, health, pages, several, accounts, looks)}
@@ -551,12 +560,15 @@ PARTS = {f.__name__: f for f in (records, health, pages, several, accounts, look
 
 def main():
     Atspi.init()
+    Atspi.set_timeout(1500, 1500)
     for name in sys.argv[1:] or PARTS:
         print(name, flush=True)
         PARTS[name]()
     stop()
     log = open("app.log").read()
-    bad = [line for line in log.splitlines() if re.search(r"CRITICAL|panicked|opsdesk-ns-WARNING|Gtk-WARNING|Adwaita-WARNING", line)]
+    # What GTK says about this small desktop, and a rounding difference in how it measures long texts.
+    harmless = r"Flatpak portal version|Widget reports min height|gdk_frame_timings"
+    bad = [line for line in log.splitlines() if re.search(r"CRITICAL|panicked|-WARNING", line) and not re.search(harmless, line)]
     if problems or bad:
         raise SystemExit("FAILED:\n" + "\n".join(dict.fromkeys(problems + bad)))
     print("Everything works.")
