@@ -59,9 +59,9 @@ class ExplorePage(private val app: AppModel) : Page() {
     private var group by mutableStateOf<String?>(null)
     private var form by mutableStateOf<Form?>(null)
 
-    override fun back(): Boolean {
-        if (form != null) form = null else if (group != null) group = null else return false
-        return true
+    override val canGoBack get() = form != null || group != null
+    override fun back() {
+        if (form != null) form = null else group = null
     }
 
     private fun shown(): List<Item> {

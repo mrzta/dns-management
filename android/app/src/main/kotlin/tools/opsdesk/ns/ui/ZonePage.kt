@@ -62,11 +62,8 @@ class ZonePage(val app: AppModel, val zone: Zone, filter: String = "") : Page() 
     @Composable
     override fun Show() = ZoneView(this)
 
-    override fun back(): Boolean {
-        if (!selecting) return false
-        stopSelecting()
-        return true
-    }
+    override val canGoBack get() = selecting
+    override fun back() = stopSelecting()
 
     // ---- Loading -----------------------------------------------------------------------
 
