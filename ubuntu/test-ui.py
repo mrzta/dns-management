@@ -73,7 +73,7 @@ def screen():
                 for i in range(60):  # Cloudflare's list of features is very long
                     walk(it.get_child_at_index(i), node)
                 return
-            if node.role in ("dialog", "alert", "alert dialog") and node.inside != "dialog":
+            if node.role == "dialog" or (node.role == "alert" and node.name):  # the messages with Undo are alerts without a name
                 dialogs.append(len(nodes) - 1)
             for i in range(it.get_child_count()):
                 child = it.get_child_at_index(i)
@@ -575,23 +575,7 @@ def wayland():
         weston.terminate()
 
 
-def probe():
-    sample()
-    click("Edit A ftp.example.com")
-    fill("IPv4 address", "192.0.2.77")
-    click("Save")
-    t = time.time()
-    for n in range(26):
-        a = time.time()
-        nodes = screen()
-        b = time.time()
-        print(f"{a - t:5.1f} s, looked for {b - a:.2f} s, {len(nodes)} nodes, first {nodes[0].role if nodes else None}, saved: {bool(look('Record saved.', nodes=nodes))}, undo: {[n.role for n in nodes if n.name == 'Undo']}, 77: {bool(look('192.0.2.77', nodes=nodes))}, dialogs: {[(n.role, n.name, n.shown) for n in nodes if 'dialog' in n.role or n.role == 'alert']}", flush=True)
-        if n % 5 == 1:
-            picture(f"probe-{n:02}")
-        time.sleep(0.4)
-
-
-PARTS = {f.__name__: f for f in (records, health, pages, several, accounts, looks, wayland, probe)}
+PARTS = {f.__name__: f for f in (records, health, pages, several, accounts, looks, wayland)}
 
 
 def main():
