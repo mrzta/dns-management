@@ -75,3 +75,62 @@ jobs:
           name: ubuntu-pictures-${{ matrix.part }}
           path: ubuntu/pictures
           retention-days: 3
+  older:
+    needs: ubuntu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        where: ["24.04", "25.10"]
+    env:
+      TOOLS: xvfb openbox imagemagick xdotool dbus-user-session gnome-keyring xdg-desktop-portal xdg-desktop-portal-gtk at-spi2-core gir1.2-atspi-2.0 python3-gi fonts-ubuntu x11-xserver-utils
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ubuntu
+      - name: One-off, a made-up key against the real Cloudflare
+        run: |
+          python3 - <<'X'
+          s = open("ubuntu/test-ui.py").read()
+          s = s.replace("PARTS = {f.__name__", '''def online():
+              start()
+              fill("Cloudflare key", "MadeUpKeyForTesting0000000000000000000000")
+              click("Connect")
+              see("Cloudflare didn't accept this key", seconds=40)
+              step("the real Cloudflare refuses a made-up key", "50-online")
+
+
+          PARTS = {f.__name__'''.replace("\n          ", "\n"), 1).replace("looks, wayland)}", "looks, wayland, online)}")
+          open("ubuntu/test-ui.py", "w").write(s)
+          X
+      - name: On this Ubuntu
+        if: matrix.where == '24.04'
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq --no-install-recommends $TOOLS > /dev/null
+          sudo snap install --dangerous OpsDeskNs-ubuntu.snap
+          . /etc/os-release; echo "$PRETTY_NAME"
+          bash ubuntu/desktop.sh python3 -u ubuntu/test-ui.py online accounts records
+      - name: In Ubuntu 25.10
+        if: matrix.where == '25.10'
+        run: |
+          sudo snap install lxd || true; sudo lxd init --auto; sudo iptables -P FORWARD ACCEPT || true
+          sudo lxc launch ubuntu:25.10 u -c security.nesting=true || sudo lxc launch ubuntu-daily:25.10 u -c security.nesting=true || sudo lxc launch images:ubuntu/25.10/cloud u -c security.nesting=true
+          sudo lxc exec u -- cloud-init status --wait || true
+          sudo lxc exec u -- sh -c '. /etc/os-release; echo "$PRETTY_NAME"'
+          # That version has reached its end, so its packages moved.
+          sudo lxc exec u -- sh -c 'apt-get update -qq || { sed -i -E "s#https?://[a-z.]*ubuntu.com/ubuntu#http://old-releases.ubuntu.com/ubuntu#" /etc/apt/sources.list /etc/apt/sources.list.d/*; apt-get update -qq; }; apt-get install -y -qq --no-install-recommends snapd sudo '"$TOOLS"' > /dev/null'
+          tar -cf - ubuntu/test-ui.py ubuntu/desktop.sh OpsDeskNs-ubuntu.snap | sudo lxc exec u -- sh -c 'mkdir -p /home/ubuntu/w && tar -xf - -C /home/ubuntu/w && chown -R ubuntu: /home/ubuntu/w'
+          sudo lxc exec u -- snap wait system seed.loaded
+          sudo lxc exec u -- snap install --dangerous /home/ubuntu/w/OpsDeskNs-ubuntu.snap
+          sudo lxc exec u -- su - ubuntu -c 'cd w && USER=ubuntu bash ubuntu/desktop.sh python3 -u ubuntu/test-ui.py online accounts records'
+          sudo lxc exec u -- tar -cf - -C /home/ubuntu/w/ubuntu pictures | tar -xf - -C ubuntu
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: older-${{ matrix.where }}
+          path: ubuntu/pictures
+          retention-days: 3

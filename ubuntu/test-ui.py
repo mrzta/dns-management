@@ -150,7 +150,7 @@ def click(words, seconds=15):
                 Atspi.Action.do_action(node.it, at)
                 time.sleep(0.4)
                 return
-        line = next((n for n in nodes if n.role in ("label", "list item")), None)
+        line = next((n for n in nodes if n.role in ("label", "list item", "check box")), None)
         if line:
             mouse(line)
             return
