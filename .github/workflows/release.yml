@@ -1,249 +1,62 @@
-# Every push to main builds and tests the apps. Once the owner approves it, that becomes a release with the EXE installer, the Microsoft
-# Store package and the Android app. Pushes to other branches are only built and tested. The Store version only changes when someone submits a package. [skip ci] in a commit message skips this.
-name: Release
-
+# Temporary, only on this branch: builds and tries the Ubuntu app alone.
+name: Ubuntu app
 on:
   push:
-    branches: ['**']
-
+    branches: [ubuntu-app]
 permissions:
   contents: read
-
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
-
+  group: ubuntu-app
+  cancel-in-progress: true
 jobs:
-  build:
-    runs-on: windows-2025
-    timeout-minutes: 45
-    defaults:
-      run:
-        shell: pwsh
-    outputs:
-      version: ${{ steps.version.outputs.version }}
+  ubuntu:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      - uses: actions/cache@v5
         with:
-          dotnet-version: 11.0.x
-
-      # Major and minor come from the project file. The last number goes up with every push.
-      - id: version
+          path: |
+            ubuntu/target
+            ~/.cargo/registry
+          key: ubuntu-${{ hashFiles('ubuntu/Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: ubuntu-${{ hashFiles('ubuntu/Cargo.lock') }}-
+      - name: Get the tools
         run: |
-          $base = [version](([xml](Get-Content app/DnsManagement.csproj)).SelectNodes('//Version').InnerText | Where-Object { $_ -match '^\d' })
-          "version=$($base.Major).$($base.Minor).${{ github.run_number }}" | Tee-Object -Append $env:GITHUB_OUTPUT
-
-      - name: Look for keys and private files
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libadwaita-1-dev xvfb openbox imagemagick dbus-user-session gnome-keyring xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-gnome at-spi2-core gir1.2-atspi-2.0 python3-gi adwaita-icon-theme yaru-theme-icon > /dev/null
+          pkg-config --modversion gtk4 libadwaita-1
+          sudo snap install snapcraft --classic
+      - name: Test and pack
         run: |
-          git config user.name ci
-          git config user.email ci@example.com
-          git -c "alias.scan=!sh .githooks/scan.sh commit HEAD" scan
-      - name: Test the core
-        working-directory: core
-        run: cargo test --locked --test client --test mcp
-
-      - name: Get Inno Setup
-        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
-      - name: Build, scan and test the EXE installer
-        run: ./tools/release.ps1 -Version ${{ steps.version.outputs.version }}
-      - name: Install and uninstall it
-        run: ./tools/test-install.ps1 -Kind exe -Version ${{ steps.version.outputs.version }}
-      - name: Build the Store package
-        env:
-          STORE_IDENTITY: ${{ secrets.STORE_IDENTITY }}
+          (cd core && cargo test --locked --lib 2>&1 | tail -4)
+          (cd ubuntu && cargo test --release --locked 2>&1 | tail -8)
+          OPSDESK_NS_VERSION=1.4.0 bash ubuntu/pack.sh 2>&1 | tail -40
+          ls -la ubuntu/*.snap
+      - name: Install and open it
         run: |
-          if (-not $env:STORE_IDENTITY) { throw 'The STORE_IDENTITY secret is missing. It holds the contents of store/identity.json.' }
-          Set-Content store/identity.json $env:STORE_IDENTITY
-          ./tools/store.ps1 -Version ${{ steps.version.outputs.version }}
-
-      - name: Collect the files
-        run: |
-          $null = New-Item -ItemType Directory out
-          Copy-Item dist/OpsDeskNs-Setup-x64.exe, dist/OpsDeskNs-Setup-x64.exe.sha256, dist/OpsDeskNs-x64.zip, dist/OpsDeskNs-x64.zip.sha256 out
-          Copy-Item dist/store/*.msixupload out
-          Get-ChildItem out | Format-Table Name, Length
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release
-          path: out
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
-
-  # Runs next to the build, on a copy of its own.
-  accessibility:
-    runs-on: windows-2025
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: 11.0.x
-      - name: Build the app and Microsoft's accessibility scanner
-        run: |
-          dotnet build tools/a11y -c Release -v quiet -nologo -p:RestoreLockedMode=true; if ($LASTEXITCODE) { exit 1 }
-          dotnet publish app -c Release -o dist/OpsDeskNs -v quiet -nologo; if ($LASTEXITCODE) { exit 1 }
-      - name: Use the app with a keyboard and as a screen reader does
-        run: ./app/test-accessibility.ps1 -Exe dist/OpsDeskNs/OpsDeskNs.exe -Shots shots
+          sudo snap install --dangerous ubuntu/OpsDeskNs-ubuntu.snap
+          snap connections opsdesk-ns
+          cat > try.sh <<'X'
+          mkdir -p pictures
+          (snap run opsdesk-ns --pretend > app.log 2>&1 || echo "exit $?" >> app.log) &
+          sleep 12
+          import -window root pictures/first.png || true
+          timeout 60 python3 ubuntu/look.py > pictures/tree.txt 2>&1 || true
+          head -150 pictures/tree.txt
+          echo "--- app log"; cat app.log
+          echo "--- denials"; sudo journalctl -k --since -3min --no-pager | grep -iE 'apparmor="DENIED".*opsdesk' | tail -15 || true
+          echo "--- portal"; journalctl --user --since -3min --no-pager | grep -iE 'portal|keyring|opsdesk' | tail -20 || true
+          ls -laR ~/snap/opsdesk-ns/common || true
+          X
+          bash ubuntu/desktop.sh bash try.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: screenshots
-          path: shots
-          retention-days: 7
-
-  android:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    env:
-      NDK: "30.0.16248370"
-      BUILD_TOOLS: "37.0.0"
-      PLATFORM: "37.2"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
-        with:
-          distribution: temurin
-          java-version: "25"
-      - name: Get what is missing of the Android tools
-        run: |
-          rustup target add aarch64-linux-android x86_64-linux-android
-          cargo install cargo-ndk --version 4.1.2 --locked
-          missing=()
-          [ -d "$ANDROID_HOME/ndk/$NDK" ] || missing+=("ndk;$NDK")
-          [ -d "$ANDROID_HOME/build-tools/$BUILD_TOOLS" ] || missing+=("build-tools;$BUILD_TOOLS")
-          [ -d "$ANDROID_HOME/platforms/android-$PLATFORM" ] || missing+=("platforms;android-$PLATFORM")
-          [ ${#missing[@]} -eq 0 ] || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "${missing[@]}"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK" >> "$GITHUB_ENV"
-      - name: Test how local data is encrypted
-        working-directory: core
-        run: cargo test --locked --lib
-      - name: Build the core
-        run: bash android/core.sh
-      - name: Check and build the app
-        run: bash android/gradlew -p android --no-daemon --console=plain :app:lintRelease :app:assembleTrial :app:assembleRelease
-      - name: Collect the files
-        run: |
-          mkdir -p trial unsigned
-          cp android/app/build/outputs/apk/trial/app-trial.apk trial/
-          cp android/app/build/outputs/apk/release/app-release-unsigned.apk unsigned/OpsDeskNs-android.apk
-          # Phones with 16 KB memory pages need this.
-          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/zipalign" -c -P 16 4 unsigned/OpsDeskNs-android.apk
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: android-trial
-          path: trial
-          retention-days: 7
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: android-unsigned
-          path: unsigned
-          retention-days: 7
-
-  # Uses the app like a person, on several emulators at once.
-  android-test:
-    needs: android
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [records, health, pages, several, accounts, looks]
-    env:
-      # Android 16. The image of Android 17 restarts by itself on GitHub whenever something reads its screen.
-      IMAGE: "system-images;android-36;default;x86_64"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: android-trial
-          path: trial
-      - name: Start an emulator
-        run: |
-          sudo chmod 666 /dev/kvm
-          # avdmanager and the emulator don't agree on where test phones are kept.
-          export ANDROID_AVD_HOME="$HOME/.android/avd"
-          mkdir -p "$ANDROID_AVD_HOME"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n test -k "$IMAGE" -d pixel_6
-          nohup "$ANDROID_HOME/emulator/emulator" -avd test -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect > emulator.log 2>&1 &
-          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -n 30 emulator.log; exit 1; }
-      - name: Use the app
-        run: python3 android/test-ui.py trial/app-trial.apk ${{ matrix.part }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: android-pictures-${{ matrix.part }}
-          path: android/pictures
-          retention-days: 7
-
-  # Only this job may change the repository, and it runs none of the code that was just built.
-  publish:
-    needs: [build, accessibility, android, android-test]
-    if: github.ref == 'refs/heads/main'
-    environment: release # waits until the owner clicks Approve on GitHub
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release
-          path: out
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: android-unsigned
-          path: android
-      # Phones only take an update that is signed with the same key as the app they have, so nothing is published without exactly that key.
-      - name: Sign the Android app
-        env:
-          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
-          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          CERTIFICATE: e9259498f8cba0635f10fe4d4003df2ea82f109eb1b0dab6fd6c4a17e27e8728
-        run: |
-          if [ -z "$KEYSTORE" ]; then
-            echo "::error::The ANDROID_KEYSTORE secret is missing from the release environment. See STORE.md."
-            exit 1
-          fi
-          key="$RUNNER_TEMP/android.p12"
-          trap 'rm -f "$key"' EXIT
-          base64 --decode <<< "$KEYSTORE" > "$key"
-          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
-          "$tools/apksigner" sign --ks "$key" --ks-pass env:PASSWORD --out out/OpsDeskNs-android.apk android/OpsDeskNs-android.apk
-          "$tools/apksigner" verify --print-certs out/OpsDeskNs-android.apk | tee signed.txt
-          grep -q "$CERTIFICATE" signed.txt || { echo "::error::The app was signed with another key, so phones that have it would refuse this update."; exit 1; }
-          rm -f out/*.idsig
-          (cd out && sha256sum OpsDeskNs-android.apk > OpsDeskNs-android.apk.sha256)
-      - name: Publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.build.outputs.version }}
-          MESSAGE: ${{ github.event.head_commit.message }}
-        run: |
-          {
-            printf '%s\n' "$MESSAGE" | sed '/^Co-Authored-By:/d'
-            echo
-            echo "**Install:** the Microsoft Store is the easiest way to get OpsDesk NS and stay up to date, once it's approved there. This is the newest build: download \`OpsDeskNs-Setup-x64.exe\` and run it. Windows may show a SmartScreen warning, because the installer isn't code-signed yet."
-            echo
-            echo "**Android:** download \`OpsDeskNs-android.apk\` on your phone and open it. Android asks once whether your browser may install apps."
-            echo
-            echo "The \`.msixupload\` file is only for submitting to the Microsoft Store."
-            echo
-            echo "This is an independent project. It isn't made or endorsed by Cloudflare."
-          } > notes.md
-          (cd out && sha256sum -c --ignore-missing OpsDeskNs-Setup-x64.exe.sha256 OpsDeskNs-x64.zip.sha256 OpsDeskNs-android.apk.sha256)
-          gh release create "v$VERSION" out/* --target "$GITHUB_SHA" --title "OpsDesk NS $VERSION" --notes-file notes.md --latest
+          name: ubuntu-try
+          path: |
+            pictures
+            ubuntu/OpsDeskNs-ubuntu.snap
+          retention-days: 3

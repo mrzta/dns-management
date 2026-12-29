@@ -22,13 +22,13 @@ pub trait Transport: Send + Sync {
 }
 
 /// Windows' own TLS and trusted certificates.
-#[cfg(not(target_os = "android"))]
+#[cfg(not(any(target_os = "android", target_os = "linux")))]
 fn tls() -> TlsConfig {
     TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build()
 }
 
-/// Android offers its own only to Java code, so this brings Mozilla's list of trusted certificates.
-#[cfg(target_os = "android")]
+/// Android offers its own only to Java code, and a snap has none of its own, so this brings Mozilla's list of trusted certificates.
+#[cfg(any(target_os = "android", target_os = "linux"))]
 fn tls() -> TlsConfig {
     let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     TlsConfig::builder().provider(TlsProvider::Rustls).root_certs(RootCerts::WebPki).unversioned_rustls_crypto_provider(provider).build()

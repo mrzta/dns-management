@@ -1,6 +1,6 @@
 //! Encrypts what is stored on this device, and rejects anything that was altered. On Windows that is Windows
-//! Data Protection, which only the same Windows user can open. On Android it is a key that only this app gets
-//! from the phone's keystore.
+//! Data Protection, which only the same Windows user can open. On Android and Ubuntu it is a key that only
+//! this app gets, from the phone's keystore or the person's keyring.
 use base64::{Engine, engine::general_purpose::STANDARD};
 
 #[cfg(windows)]
@@ -38,12 +38,12 @@ mod system {
     }
 }
 
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "linux"))]
 mod system {
     pub use super::with_key::{run, unlock};
 }
 
-#[cfg(not(any(windows, target_os = "android")))]
+#[cfg(not(any(windows, target_os = "android", target_os = "linux")))]
 mod system {
     /// The app doesn't run here. Nothing is stored rather than storing it unprotected.
     pub fn run(_: &[u8], _: bool) -> Option<Vec<u8>> {
@@ -52,7 +52,7 @@ mod system {
 }
 
 /// AES-256-GCM with a key the app unlocks when it starts. Until then nothing can be stored or read.
-#[cfg(any(target_os = "android", all(target_os = "linux", test)))]
+#[cfg(any(target_os = "android", target_os = "linux"))]
 mod with_key {
     use aws_lc_rs::aead::{AES_256_GCM, Aad, LessSafeKey, NONCE_LEN, Nonce, UnboundKey};
     use aws_lc_rs::rand::{SecureRandom, SystemRandom};
@@ -111,6 +111,15 @@ mod with_key {
 #[cfg(target_os = "android")]
 pub fn unlock(key: &str) -> bool {
     STANDARD.decode(key).is_ok_and(|key| system::unlock(&key))
+}
+
+/// Makes the key for local data from the secret that the person's keyring keeps for this app.
+#[cfg(target_os = "linux")]
+pub fn unlock(secret: &[u8]) -> bool {
+    use aws_lc_rs::hkdf::{HKDF_SHA256, Salt};
+    let mut key = [0; 32];
+    let made = Salt::new(HKDF_SHA256, b"OpsDesk NS").extract(secret).expand(&[b"local data v1"], &aws_lc_rs::aead::AES_256_GCM).and_then(|k| k.fill(&mut key));
+    secret.len() >= 32 && made.is_ok() && system::unlock(&key)
 }
 
 pub fn seal(bytes: &[u8]) -> Option<Vec<u8>> {
