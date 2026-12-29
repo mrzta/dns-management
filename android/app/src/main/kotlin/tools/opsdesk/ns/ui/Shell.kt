@@ -84,8 +84,9 @@ abstract class Page {
     @Composable
     abstract fun Show()
 
-    /** @return Whether going back was handled inside the page. */
-    open fun back() = false
+    /** Whether going back first does something inside the page. */
+    open val canGoBack get() = false
+    open fun back() = Unit
 }
 
 @Composable
@@ -108,8 +109,9 @@ private val MENU = 300.dp
 
 @Composable
 private fun Shell(app: AppModel, session: Session, docked: Boolean) {
-    BackHandler(app.pages.size > 1 || app.menuOpen) {
-        if (app.menuOpen) app.menuOpen = false else if (app.page?.back() != true) app.back()
+    val inside = app.page?.takeIf { it.canGoBack }
+    BackHandler(app.menuOpen || inside != null || app.pages.size > 1) {
+        if (app.menuOpen) app.menuOpen = false else if (inside != null) inside.back() else app.back()
     }
     Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
         TitleBar(session.label, if (docked) null else ({ app.menuOpen = true }))
