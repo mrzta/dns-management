@@ -14,12 +14,10 @@
   #define AppTitle "OpsDesk NS Test"
   #define AppGuid "{{7E1D3B52-0C9A-4F6E-8B1D-2A5C9E4F7063}"
   #define Packing "none"
-  #define AppOptions "--ignore-saved-key"
 #else
   #define AppTitle "OpsDesk NS"
   #define AppGuid "{{C2A4F0B7-5D0E-4E0B-9C55-6B1F3E7A9D24}"
   #define Packing "lzma2/max"
-  #define AppOptions ""
 #endif
 
 [Setup]
@@ -40,7 +38,7 @@ MinVersion=10.0.19041
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir={#OutputDir}
-; Always the same name, so links to the latest version and the in-app update keep working.
+; Always the same name, so scripts and links keep working.
 OutputBaseFilename=OpsDeskNs-Setup-x64
 Compression={#Packing}
 SolidCompression=yes
@@ -79,11 +77,3 @@ Name: "{autodesktop}\{#AppTitle}"; Filename: "{app}\OpsDeskNs.exe"; Tasks: deskt
 
 [Run]
 Filename: "{app}\OpsDeskNs.exe"; Description: "{cm:LaunchProgram,OpsDesk NS}"; Flags: nowait postinstall skipifsilent runasoriginaluser
-; After an update started from inside the app, open it again.
-Filename: "{app}\OpsDeskNs.exe"; Parameters: "{#AppOptions}"; Flags: nowait postinstall runasoriginaluser; Check: LaunchAfterUpdate
-
-[Code]
-function LaunchAfterUpdate: Boolean;
-begin
-  Result := ExpandConstant('{param:LaunchAfterUpdate|0}') = '1';
-end;

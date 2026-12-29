@@ -17,10 +17,6 @@ foreach ($file in 'dnscore.dll', 'opsdesk-ns-mcp.exe') {
   if ([System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes("$folder\$file")) -match 'VCRUNTIME\d+\.dll') { throw "$file needs the C++ runtime, which new PCs don't have." }
 }
 
-# The copy used to test updating accepts updates from this PC, so it must never ship.
-$bytes = [System.IO.File]::ReadAllBytes("$folder\OpsDeskNs.dll") # text can start at an odd or even byte
-foreach ($start in 0, 1) { if ([System.Text.Encoding]::Unicode.GetString($bytes, $start, $bytes.Length - $start).Contains('OPSDESK_NS_TEST_FEED')) { throw 'This is the update test copy.' } }
-
 # The key, private words and this PC's folder names must not be in any file, even inside .exe and .dll files.
 # Runs through git so it uses the shell that comes with it.
 git -C $root -c "alias.scan=!sh .githooks/scan.sh dir dist/OpsDeskNs" scan; Assert-Ok 'Private data scan'

@@ -31,9 +31,9 @@ $zip = [System.IO.Compression.ZipFile]::OpenRead($msix.FullName)
 try {
   $names = $zip.Entries.FullName
   foreach ($need in 'OpsDeskNs.exe', 'dnscore.dll', 'opsdesk-ns-mcp.exe', 'resources.pri', 'THIRD-PARTY-NOTICES.txt') { if ($need -notin $names) { throw "Missing from the package: $need" } }
-  # The Store delivers its own updates, so this version must not contain the GitHub updater.
+  # The app only ever connects to Cloudflare, as its Store listing says.
   $dll = [System.IO.MemoryStream]::new(); $entry = $zip.GetEntry('OpsDeskNs.dll').Open(); $entry.CopyTo($dll); $entry.Close()
-  if ([System.Text.Encoding]::Unicode.GetString($dll.ToArray()).Contains('github.com') -or [System.Text.Encoding]::Unicode.GetString($dll.ToArray(), 1, $dll.Length - 1).Contains('github.com')) { throw 'The Store package contains the GitHub updater.' }
+  if ([System.Text.Encoding]::Unicode.GetString($dll.ToArray()).Contains('github.com') -or [System.Text.Encoding]::Unicode.GetString($dll.ToArray(), 1, $dll.Length - 1).Contains('github.com')) { throw 'The Store package mentions github.com.' }
   $reader = [System.IO.StreamReader]::new($zip.GetEntry('AppxManifest.xml').Open()); $inside = [xml]$reader.ReadToEnd(); $reader.Close()
 } finally { $zip.Dispose() }
 if ($inside.Package.Identity.Name -ne $identity.Name -or $inside.Package.Identity.Publisher -ne $identity.Publisher) { throw 'The package has the wrong publisher details.' }
