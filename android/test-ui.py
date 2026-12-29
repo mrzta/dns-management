@@ -154,7 +154,8 @@ def step(name, shot=None):
     nodes = screen()
     height = max(n.bottom for n in nodes)
     for at, node in enumerate(nodes):
-        if not node.clickable or node.bottom - node.top < 4 or node.top <= 0 or node.bottom >= height - 200:
+        # Skips what is only partly in view, at the edge of something that scrolls.
+        if not node.clickable or node.bottom - node.top < 4 or node.top <= 0 or node.bottom >= height - 200 or (node.right - node.left) / density < 32:
             continue
         inside = [node]
         for other in nodes[at + 1:]:
