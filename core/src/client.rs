@@ -197,7 +197,7 @@ impl Client {
     /// Checks the key and lists every zone it can see.
     pub fn overview(&self) -> Result<Value> {
         if self.offline {
-            let mut saved = self.snapshots.overview().ok_or_else(|| Error::new(Kind::NotFound, "There's no offline copy on this PC yet."))?;
+            let mut saved = self.snapshots.overview().ok_or_else(|| Error::new(Kind::NotFound, format!("There's no offline copy on this {} yet.", crate::DEVICE)))?;
             for zone in saved["zones"].as_array_mut().into_iter().flatten() {
                 zone["can_edit"] = json!(false);
             }
@@ -364,11 +364,11 @@ impl Client {
         Ok(self.snapshots.list(check_id(zone_id)?))
     }
 
-    /// The zone as it is now, and proof that a copy of it is on this PC.
+    /// The zone as it is now, and proof that a copy of it is on this device.
     fn zone_with_copy(&self, zone_id: &str) -> Result<Value> {
         let zone = self.zone(zone_id)?;
         if zone["local_copy"] == true { Ok(zone) } else {
-            Err(invalid("Couldn't save a copy of these records on this PC first, so nothing was changed. Check your free disk space."))
+            Err(invalid(format!("Couldn't save a copy of these records on this {} first, so nothing was changed. Check your free space.", crate::DEVICE)))
         }
     }
 
