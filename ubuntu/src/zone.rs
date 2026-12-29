@@ -215,7 +215,7 @@ impl ZonePage {
 
         let outside = self.zone.outside_count();
         let since = data.outside.iter().filter_map(|o| o["before"]["since"].as_u64()).min().unwrap_or(0);
-        self.outside.set_title(&format!("{} changed outside this app since {}. If that wasn't you or your team, check them now.", count(outside, "record"), short_time(&json!(since))));
+        self.outside.set_title(&if outside > 0 { format!("{} changed outside this app since {}. If that wasn't you or your team, check them now.", count(outside, "record"), short_time(&json!(since))) } else { String::new() });
         self.outside.set_revealed(outside > 0);
         if let Some(child) = self.stack.child_by_name("health") {
             let n = self.zone.warnings();

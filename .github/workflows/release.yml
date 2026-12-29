@@ -16,49 +16,60 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/cache@v5
+      - id: done
+        uses: actions/cache@v5
+        with:
+          path: ubuntu/OpsDeskNs-ubuntu.snap
+          key: snap-${{ hashFiles('ubuntu/src/**', 'ubuntu/Cargo.*', 'ubuntu/data/**', 'ubuntu/snap/**', 'ubuntu/pack.sh', 'ubuntu/licences.txt', 'core/src/**', 'core/Cargo.*') }}
+      - if: steps.done.outputs.cache-hit != 'true'
+        uses: actions/cache@v5
         with:
           path: |
             ubuntu/target
             ~/.cargo/registry
           key: ubuntu-${{ hashFiles('ubuntu/Cargo.lock') }}-${{ github.run_id }}
-          restore-keys: ubuntu-${{ hashFiles('ubuntu/Cargo.lock') }}-
-      - name: Get the tools
+          restore-keys: ubuntu-
+      - if: steps.done.outputs.cache-hit != 'true'
+        name: Test and pack
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends libadwaita-1-dev xvfb openbox imagemagick dbus-user-session gnome-keyring xdg-desktop-portal xdg-desktop-portal-gtk at-spi2-core gir1.2-atspi-2.0 python3-gi adwaita-icon-theme yaru-theme-icon > /dev/null
-          pkg-config --modversion gtk4 libadwaita-1
+          sudo apt-get install -y -qq --no-install-recommends libadwaita-1-dev > /dev/null
           sudo snap install snapcraft --classic
-      - name: Test and pack
-        run: |
           (cd core && cargo test --locked --lib 2>&1 | tail -4)
           (cd ubuntu && cargo test --release --locked 2>&1 | tail -8)
-          OPSDESK_NS_VERSION=1.4.0 bash ubuntu/pack.sh 2>&1 | tail -40
-          ls -la ubuntu/*.snap
-      - name: Install and open it
+          OPSDESK_NS_VERSION=1.4.0 bash ubuntu/pack.sh 2>&1 | tail -12
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ubuntu
+          path: ubuntu/OpsDeskNs-ubuntu.snap
+          retention-days: 3
+  ubuntu-test:
+    needs: ubuntu
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [records, health, pages, several, accounts, looks]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ubuntu
+      - name: Install it
         run: |
-          sudo snap install --dangerous ubuntu/OpsDeskNs-ubuntu.snap
-          snap connections opsdesk-ns
-          cat > try.sh <<'X'
-          mkdir -p pictures
-          (snap run opsdesk-ns --pretend > app.log 2>&1 || echo "exit $?" >> app.log) &
-          timeout 60 python3 ubuntu/look.py > pictures/tree.txt 2>&1 || true
-          import -window root pictures/first.png || true
-          timeout 60 python3 ubuntu/look.py click "Just looking? Try with sample data" > pictures/tree2.txt 2>&1 || true
-          import -window root pictures/records.png || true
-          head -190 pictures/tree2.txt
-          head -150 pictures/tree.txt
-          echo "--- app log"; cat app.log
-          echo "--- denials"; sudo journalctl -k --since -3min --no-pager | grep -iE 'apparmor="DENIED".*opsdesk' | tail -15 || true
-          echo "--- portal"; journalctl --user --since -3min --no-pager | grep -iE 'portal|keyring|opsdesk' | tail -20 || true
-          ls -la ~/snap/opsdesk-ns/common || true
-          X
-          bash ubuntu/desktop.sh bash try.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb openbox imagemagick xdotool dbus-user-session gnome-keyring xdg-desktop-portal xdg-desktop-portal-gtk at-spi2-core gir1.2-atspi-2.0 python3-gi fonts-ubuntu > /dev/null
+          sudo snap install --dangerous OpsDeskNs-ubuntu.snap
+      - name: Use the app
+        run: bash ubuntu/desktop.sh python3 -u ubuntu/test-ui.py ${{ matrix.part }}
+      - if: failure()
+        run: tail -40 app.log; sudo journalctl -k --since -5min --no-pager | grep -iE 'apparmor="DENIED".*opsdesk' | tail -15 || true; journalctl --user --since -5min --no-pager | grep -iE 'portal|keyring' | tail -15 || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: ubuntu-try
-          path: |
-            pictures
-            ubuntu/OpsDeskNs-ubuntu.snap
+          name: ubuntu-pictures-${{ matrix.part }}
+          path: ubuntu/pictures
           retention-days: 3

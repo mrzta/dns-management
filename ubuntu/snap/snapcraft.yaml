@@ -17,6 +17,8 @@ compression: lzo # opens faster than the default
 website: https://opsdesk.tools
 source-code: https://github.com/mrzta/dns-management
 issues: https://github.com/mrzta/dns-management/issues
+contact: https://github.com/mrzta/dns-management/issues
+license: Proprietary
 icon: data/tools.opsdesk.ns.svg
 platforms:
   amd64:
