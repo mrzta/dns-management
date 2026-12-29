@@ -275,6 +275,7 @@ public sealed partial class ZonePage : Page
         }
         catch (Exception e)
         {
+            if (e is not CoreException) ErrorLog.Write("domain page", e);
             Say(e is CoreException or IOException or UnauthorizedAccessException ? e.Message : $"Something went wrong. ({e.Message})", InfoBarSeverity.Error);
             return false;
         }

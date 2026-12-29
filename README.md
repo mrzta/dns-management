@@ -1,5 +1,9 @@
 # OpsDesk NS
 
+**[Download the latest version for Windows](https://github.com/mrzta/dns-management/releases/latest/download/OpsDeskNs-Setup-x64.exe)** ([what's new](https://github.com/mrzta/dns-management/releases/latest))
+
+Part of [OpsDesk](https://opsdesk.tools).
+
 A Windows app for managing Cloudflare domains safely. Paste your Cloudflare key once, and your domains, records and everything else your key can reach load by themselves.
 
 - **Records:** add, edit, delete, filter, export, and search across all domains.
@@ -11,9 +15,11 @@ A Windows app for managing Cloudflare domains safely. Paste your Cloudflare key 
 
 This is an independent project. It isn't made or endorsed by Cloudflare.
 
-## Install
+## Install and update
 
-Download `OpsDeskNs-Setup-x64-v….exe` from [Releases](https://github.com/mrzta/dns-management/releases) and run it. It doesn't need administrator rights. Prefer no installer? Unpack the zip and run `OpsDeskNs.exe`. Needs 64-bit Windows 10 (version 2004) or later.
+[Download the installer](https://github.com/mrzta/dns-management/releases/latest/download/OpsDeskNs-Setup-x64.exe) and run it. It doesn't need administrator rights. Prefer no installer? Unpack [the zip](https://github.com/mrzta/dns-management/releases/latest/download/OpsDeskNs-x64.zip) and run `OpsDeskNs.exe`. Needs 64-bit Windows 10 (version 2004) or later.
+
+Your version is always shown at the top of the app. It checks GitHub for a newer one when it starts and every few hours, and updates in one click. It only accepts releases from this page, and checks each download against the fingerprint GitHub lists. The Microsoft Store version leaves updates to the Store and never contacts GitHub.
 
 ## Your key
 
@@ -49,6 +55,6 @@ dotnet build app -c Release
 | `tools/` | Generators for the feature list, icons and notices, and the release script |
 | `.githooks/` | Blocks commits and pushes that contain keys or private data |
 
-Test with `cargo test` in `core/`, `pwsh app/test-ui.ps1` `pwsh app/test-mcp.ps1`, `pwsh tools/test-install.ps1 -Kind exe` and `sh .githooks/test.sh`. They use a pretend account and never touch Cloudflare.
+Test with `cargo test` in `core/`, `pwsh app/test-ui.ps1` `pwsh app/test-mcp.ps1`, `pwsh tools/test-install.ps1 -Kind exe`, `pwsh tools/test-update.ps1` and `sh .githooks/test.sh`. They use a pretend account and never touch Cloudflare.
 
 Debug builds read `cfkey.txt` from this folder if it exists. Release builds never do.

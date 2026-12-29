@@ -38,14 +38,17 @@ public sealed class Session
     /// <summary>Raised on the UI thread each time a zone finishes loading.</summary>
     public event Action<Zone>? ZoneLoaded;
 
-    public static string DataFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DnsManagement");
+    /// <summary>Tests that ignore the saved key also stay away from the person's history and copies.</summary>
+    public static string DataFolder { get; } = KeyStore.Ignored
+        ? Path.Combine(Path.GetTempPath(), $"OpsDeskNs-test-{Environment.ProcessId}")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DnsManagement");
 
     public static async Task OpenAsync(string key, string? email) =>
         Current = await OpenAsync(new Session(), ("key", key), ("email", email), ("data_dir", DataFolder));
 
     public static async Task OpenSampleAsync()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "DnsManagement-sample");
+        var folder = Path.Combine(Path.GetTempPath(), $"DnsManagement-sample-{Environment.ProcessId}");
         if (Directory.Exists(folder)) Directory.Delete(folder, true);
         Current = await OpenAsync(new Session { IsSample = true }, ("mode", "sample"), ("data_dir", folder));
     }

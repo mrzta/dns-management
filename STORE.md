@@ -13,17 +13,12 @@ Submit the **MSIX**. The Store signs it, so it needs no certificate and shows no
 
 ## Every release
 
-1. Raise the version in `app/DnsManagement.csproj`, `core/Cargo.toml` and `app/Package.appxmanifest`. In the last one, the first number can't be 0 and the last must be 0, such as `1.2.0.0`.
-2. Build and test:
+Every push to `main` builds, tests and publishes a release on GitHub, with the EXE installer and the Store package (`.msixupload`). The last version number goes up by itself. To raise the first two, change `Version` in `app/DnsManagement.csproj`. To push without releasing, put `[skip ci]` in the commit message.
 
-   ```powershell
-   pwsh tools/store.ps1
-   ```
+To submit to the Store, download the `.msixupload` from the [latest release](https://github.com/mrzta/dns-management/releases/latest) and upload it in Partner Center. Under device families, keep only Windows Desktop. The texts are in [store/listing.md](store/listing.md), and the images are in `store/`.
 
-   ```powershell
-   pwsh tools/test-install.ps1 -Kind msix
-   ```
+GitHub reads the publisher details from the `STORE_IDENTITY` secret, which holds the contents of `store/identity.json`.
 
-3. Run the Windows App Certification Kit on the `.msix` in `dist/store/`. It needs administrator rights.
-4. Upload the `.msixupload` from `dist/store/`. Under device families, keep only Windows Desktop.
-5. Copy the texts from [store/listing.md](store/listing.md), and use the images in `store/`.
+## On your own PC (optional)
+
+`pwsh tools/store.ps1` builds the package, and `pwsh tools/certify.ps1` runs Microsoft's certification test on it. The test needs administrator permission.

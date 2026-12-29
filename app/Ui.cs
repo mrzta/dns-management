@@ -18,7 +18,7 @@ internal static class Ui
         {
             button.IsEnabled = false;
             try { await onClick(); }
-            catch (Exception e) { await TellAsync(button.XamlRoot, "That didn't work", e.Message); }
+            catch (Exception e) { ErrorLog.Write($"button {text}", e); await TellAsync(button.XamlRoot, "That didn't work", e.Message); }
             finally { button.IsEnabled = true; }
         };
         return button;

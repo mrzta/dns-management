@@ -9,7 +9,7 @@ internal static class KeyStore
     private const string NoEmail = "token";
 
     /// <summary>For the automated tests: never read, replace or remove the person's own key.</summary>
-    private static readonly bool Ignored = Environment.GetCommandLineArgs().Contains("--ignore-saved-key");
+    public static readonly bool Ignored = Environment.GetCommandLineArgs().Contains("--ignore-saved-key");
 
     public static (string Key, string? Email)? Load()
     {
