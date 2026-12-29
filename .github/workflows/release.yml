@@ -248,8 +248,11 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ubuntu
+      # A download sometimes hangs. Better to stop soon and start this one machine again than to wait for 20 minutes.
       - name: Install it
+        timeout-minutes: 6
         run: |
+          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/99-patience > /dev/null
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends xvfb openbox imagemagick xdotool dbus-user-session gnome-keyring xdg-desktop-portal xdg-desktop-portal-gtk at-spi2-core gir1.2-atspi-2.0 python3-gi fonts-ubuntu x11-xserver-utils weston > /dev/null
           sudo snap install --dangerous OpsDeskNs-ubuntu.snap
