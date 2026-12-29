@@ -175,7 +175,8 @@ def mouse(node):
     if os.environ.get("SHOW_CLICKS"):
         print(f"      {node.role} {node.name!r} at {box.x},{box.y} {box.width}x{box.height} in", run("xdotool", "getwindowgeometry", window()).split(), flush=True)
     place = dict(re.findall(r"(\w+)=(-?\d+)", run("xdotool", "getwindowgeometry", "--shell", window())))
-    x, y = int(place["X"]) + box.x + box.width // 2, int(place["Y"]) + box.y + box.height // 2
+    # GTK leaves out some borders here, which adds up to a little less than half a line.
+    x, y = int(place["X"]) + box.x + box.width // 2 + 10, int(place["Y"]) + box.y + box.height // 2 + 12
     run("xdotool", "mousemove", str(x), str(y), "click", "1")
     time.sleep(0.4)
 
