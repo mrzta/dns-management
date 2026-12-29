@@ -20,9 +20,11 @@ internal static class Ui
         return block;
     }
 
-    public static Button Button(string text, Func<Task> onClick, bool accent = false)
+    /// <param name="about">What the button belongs to, for screen readers, when a page has several with the same text.</param>
+    public static Button Button(string text, Func<Task> onClick, bool accent = false, string? about = null)
     {
         var button = new Button { Content = text };
+        if (about is not null) AutomationProperties.SetName(button, $"{text}: {about}");
         if (accent) button.Style = Style("AccentButtonStyle");
         button.Click += async (_, _) =>
         {

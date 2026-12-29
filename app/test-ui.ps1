@@ -53,7 +53,7 @@ try {
   }
   Step 'filter' { Set-Text 'FilterBox' 'www'; Wait-Gone 'A record, ftp.example.com*'; Set-Text 'FilterBox' ''; $null = Get-Row 'A record, ftp.example.com*' }
   Step 'health: apply a suggested fix' {
-    Select-Item (Get-Id 'HealthTab'); Wait-Text 'No DMARC record'; Press (Get-Named 'Review fix'); Confirm-Dialog; Wait-Text 'Record added.'; Wait-Gone 'No DMARC record'
+    Select-Item (Get-Id 'HealthTab'); Wait-Text 'No DMARC record'; Press (Get-Row 'Review fix: No DMARC record'); Confirm-Dialog; Wait-Text 'Record added.'; Wait-Gone 'No DMARC record'
   }
   Step 'health: turn DNSSEC on' { Press (Get-Named 'Turn on'); Confirm-Dialog; Wait-Text 'DNSSEC is on.' }
   Step 'features: unlocked and locked are shown' {
@@ -66,7 +66,7 @@ try {
   }
   Step 'restore the first copy' {
     Select-Item (Get-Id 'RestoreTab'); Wait-Text '*6 records*'
-    $compare = Wait-Until { $all = $script:window.FindAll($Tree, [System.Windows.Automation.PropertyCondition]::new($A::NameProperty, 'Compare')); if ($all.Count) { $all[$all.Count - 1] } } 'Compare'
+    $compare = Wait-Until { $script:window.FindAll($Tree, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like 'Compare: *' } | Select-Object -Last 1 } 'Compare'
     Press $compare; Wait-Text 'Go back to*'; Confirm-Dialog; Wait-Text 'Restored to*'; Wait-Text 'Active, 6 records'
     Press (Get-Id 'UndoButton'); Wait-Text 'Undone.'; Wait-Text 'Active, 8 records'
   }

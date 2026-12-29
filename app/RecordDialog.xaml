@@ -4,7 +4,7 @@
     Style="{StaticResource DefaultContentDialogStyle}"
     PrimaryButtonText="Save" CloseButtonText="Cancel" DefaultButton="Primary" PrimaryButtonClick="SaveClicked">
   <ScrollViewer>
-    <StackPanel Spacing="12" Width="440" Padding="0,0,16,0">
+    <StackPanel Spacing="12" Width="440" Padding="3,0,16,0">
       <InfoBar x:Name="Problem" Severity="Error" IsClosable="False" />
       <ComboBox x:Name="TypeBox" Header="Type" HorizontalAlignment="Stretch" SelectionChanged="TypeChanged" />
       <TextBlock x:Name="TypeHelp" Style="{StaticResource Quiet}" />
@@ -13,7 +13,10 @@
       <TextBox x:Name="ValueBox" Header="Value" TextWrapping="Wrap" />
       <StackPanel x:Name="DataFields" Spacing="12" />
       <NumberBox x:Name="PriorityBox" Header="Priority (lowest is tried first)" Minimum="0" Maximum="65535" SpinButtonPlacementMode="Inline" Value="10" />
-      <ToggleSwitch x:Name="ProxyToggle" Header="Cloudflare proxy" OnContent="On: hides your server and speeds up your site" OffContent="Off: DNS only, for things like email, FTP and SSH" />
+      <ToggleSwitch x:Name="ProxyToggle" Header="Cloudflare proxy">
+        <ToggleSwitch.OnContent><TextBlock Text="On: hides your server and speeds up your site" TextWrapping="Wrap" MaxWidth="350" /></ToggleSwitch.OnContent>
+        <ToggleSwitch.OffContent><TextBlock Text="Off: DNS only, for things like email, FTP and SSH" TextWrapping="Wrap" MaxWidth="350" /></ToggleSwitch.OffContent>
+      </ToggleSwitch>
       <ComboBox x:Name="TtlBox" Header="How long others remember this record (TTL)" HorizontalAlignment="Stretch" />
       <TextBox x:Name="CommentBox" Header="Note (optional)" MaxLength="100" />
     </StackPanel>

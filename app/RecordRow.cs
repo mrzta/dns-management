@@ -21,6 +21,10 @@ public sealed partial class RecordRow(JsonNode json, Zone zone)
     public string DeleteLabel => $"Delete {Type} {FullName}";
 
     /// <summary>What screen readers announce for the row.</summary>
+    private static readonly double TextScale = new Windows.UI.ViewManagement.UISettings().TextScaleFactor;
+    /// <summary>A column that grows with the text size chosen in Windows.</summary>
+    public static Microsoft.UI.Xaml.GridLength Column(double width) => new(width * (1 + (TextScale - 1) / 2));
+
     public override string ToString() => $"{Type} record, {FullName}, {Value}, {Proxy}";
 
     public static string ShortName(string name, string zone) =>

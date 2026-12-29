@@ -27,7 +27,7 @@ internal sealed partial class EmailSetupDialog : ContentDialog
         DefaultButton = ContentDialogButton.Primary;
         AutomationProperties.SetAutomationId(_service, "EmailService");
         _service.SelectionChanged += (_, _) => ShowFields();
-        var panel = new StackPanel { Spacing = 12, Width = 440, Padding = new Thickness(0, 0, 16, 0) };
+        var panel = new StackPanel { Spacing = 12, Width = 440, Padding = new Thickness(3, 0, 16, 0) };
         panel.Children.Add(_problem);
         panel.Children.Add(Ui.Text($"Adds the records that let your email service handle mail for {zone.Name}. You'll see every change before anything happens."));
         panel.Children.Add(_service);

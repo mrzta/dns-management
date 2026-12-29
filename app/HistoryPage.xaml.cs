@@ -53,7 +53,7 @@ public sealed partial class HistoryPage : Page
         };
         var id = (string)entry["id"]!;
         return state != "failed" && !undone && zone.CanEdit
-            ? Ui.Card(glyph, title, $"{time}\n{outcome}", Ui.Button("Undo", () => UndoAsync(id, zone)))
+            ? Ui.Card(glyph, title, $"{time}\n{outcome}", Ui.Button("Undo", () => UndoAsync(id, zone), about: $"{title}, {time}"))
             : Ui.Card(glyph, title, $"{time}\n{outcome}");
     }
 
@@ -65,7 +65,7 @@ public sealed partial class HistoryPage : Page
         var where = (string?)entry["zone"] is { Length: > 0 } zone ? $" for {zone}" : "";
         var outcome = (string?)entry["state"] == "done" ? "Done. This kind of change can't be undone automatically." + (before["previous"] is null ? " Earlier values weren't kept, because they could include secrets." : "") : $"Didn't finish: {(string?)entry["error"]}";
         UIElement[] actions = before["previous"] is { } previous
-            ? [Ui.Button("Earlier values", () => Ui.TellAsync(XamlRoot, "Before this change", ExplorePage.Pretty(previous)))]
+            ? [Ui.Button("Earlier values", () => Ui.TellAsync(XamlRoot, "Before this change", ExplorePage.Pretty(previous)), about: Label(entry))]
             : [];
         return Ui.Card("\uE71D", $"{(string?)before["title"]}{where}", $"{time}\n{outcome}", actions);
     }
@@ -91,6 +91,8 @@ public sealed partial class HistoryPage : Page
         return (string?)entry["state"] == "failed" ? $"{text} (didn't work)" : (bool?)entry["undone"] == true ? $"{text} (undone)" : text;
     }
 
+    private static string Label(JsonNode entry) => $"{Title(entry)}, {DateTimeOffset.FromUnixTimeMilliseconds((long)entry["time"]!).LocalDateTime:g}";
+
     private static string Lines(JsonNode? changes, Zone zone)
     {
         string Row(JsonNode? r) { var row = new RecordRow(r!, zone); return $"{row.Type} {row.Name}  {row.Value}"; }
@@ -109,8 +111,8 @@ public sealed partial class HistoryPage : Page
         var before = entry["before"];
         var outcome = undone ? "Undone" : failed ? $"Didn't work, and nothing was changed: {(string?)entry["error"]}" : $"{before?["count"]} records changed together";
         List<UIElement> actions = [];
-        if (before?["add"] is not null) actions.Add(Ui.Button("Details", () => Ui.TellAsync(XamlRoot, Title(entry), Lines(before, zone))));
-        if (!undone && !failed && zone.CanEdit && (string?)entry["action"] == "batch") actions.Add(Ui.Button("Undo", () => UndoAsync((string)entry["id"]!, zone)));
+        if (before?["add"] is not null) actions.Add(Ui.Button("Details", () => Ui.TellAsync(XamlRoot, Title(entry), Lines(before, zone)), about: Label(entry)));
+        if (!undone && !failed && zone.CanEdit && (string?)entry["action"] == "batch") actions.Add(Ui.Button("Undo", () => UndoAsync((string)entry["id"]!, zone), about: Label(entry)));
         return Ui.Card("\uE777", (string?)before?["title"] is { } title ? $"{title} on {zone.Name}" : $"Restored {zone.Name}", $"{time}\n{outcome}", [.. actions]);
     }
 
@@ -119,7 +121,7 @@ public sealed partial class HistoryPage : Page
         var before = entry["before"]!;
         string When(JsonNode? time) => DateTimeOffset.FromUnixTimeMilliseconds((long)time!).LocalDateTime.ToString("g");
         return Ui.Card("\uE7BA", $"{before["count"]} changed outside this app on {zone.Name}", $"Between {When(before["since"])} and {When(entry["time"])}",
-            Ui.Button("Details", () => Ui.TellAsync(XamlRoot, $"Changed outside this app: {zone.Name}", Lines(before, zone))));
+            Ui.Button("Details", () => Ui.TellAsync(XamlRoot, $"Changed outside this app: {zone.Name}", Lines(before, zone)), about: Label(entry)));
     }
 
     private Border OtherView(JsonNode entry, Zone zone, string action)
@@ -137,7 +139,7 @@ public sealed partial class HistoryPage : Page
             {
                 if (!isSetting && !await Ui.ConfirmAsync(XamlRoot, $"Undo the DNSSEC change for {zone.Name}?", "If you added or removed the DS record where you bought the domain, put that back the way it was first. Otherwise your website and email may stop working.", "Undo")) return;
                 await UndoAsync(id, zone);
-            })] : []);
+            }, about: Label(entry))] : []);
     }
 
     private async Task UndoAsync(string id, Zone zone)

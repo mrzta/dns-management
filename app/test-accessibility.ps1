@@ -147,7 +147,7 @@ try {
 } finally {
   if (-not $process.HasExited) { $process.Kill() }
 }
-if ($known.Count) { "`nFaults in Windows' own controls, reported to Microsoft:"; $known | ForEach-Object { "  $_" } }
+if ($known.Count) { "`nFaults in Windows' own controls, not in the app:"; $known | ForEach-Object { "  $_" } }
 if ($problems.Count) { "`nProblems:"; $problems | ForEach-Object { "  $_" }; $failed = $true }
 if ($failed) { exit 1 }
 'All accessibility checks passed.'

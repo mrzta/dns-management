@@ -115,7 +115,7 @@ public sealed partial class ZonePage : Page
             var actions = new List<UIElement>();
             if (issue["fix"] is { } fix && _zone.CanEdit)
             {
-                actions.Add(Ui.Button("Review fix", () => EditAsync(null, fix), accent: true));
+                actions.Add(Ui.Button("Review fix", () => EditAsync(null, fix), accent: true, about: (string?)issue["title"]));
             }
             var glyph = (string?)issue["level"] == "warning" ? "\uE7BA" : "\uE946";
             HealthList.Children.Add(Ui.Card(glyph, (string)issue["title"]!, (string)issue["detail"]!, [.. actions]));
@@ -225,7 +225,7 @@ public sealed partial class ZonePage : Page
             for (var i = 0; i < copies.Count; i++)
             {
                 var (id, when) = ((string)copies[i]["id"]!, DateTimeOffset.FromUnixTimeMilliseconds((long)copies[i]["time"]!).LocalDateTime);
-                UIElement[] actions = i > 0 && _zone.CanEdit ? [Ui.Button("Compare", () => RestoreAsync(id, when))] : [];
+                UIElement[] actions = i > 0 && _zone.CanEdit ? [Ui.Button("Compare", () => RestoreAsync(id, when), about: $"{when:G}")] : [];
                 RestoreList.Children.Add(Ui.Card("\uE81C", when.ToString("f"), $"{copies[i]["count"]} records{(i == 0 ? ", latest" : "")}", actions));
             }
         });

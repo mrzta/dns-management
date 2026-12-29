@@ -84,8 +84,8 @@
       </ScrollViewer>
       <Grid Grid.Row="2" Padding="16,0" ColumnSpacing="12">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="64" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="3*" />
-          <ColumnDefinition Width="80" /><ColumnDefinition Width="64" /><ColumnDefinition Width="88" />
+          <ColumnDefinition Width="{x:Bind local:RecordRow.Column(64)}" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="3*" />
+          <ColumnDefinition Width="{x:Bind local:RecordRow.Column(80)}" /><ColumnDefinition Width="{x:Bind local:RecordRow.Column(64)}" /><ColumnDefinition Width="88" />
         </Grid.ColumnDefinitions>
         <TextBlock Text="Type" Style="{StaticResource Quiet}" FontSize="12" />
         <TextBlock Grid.Column="1" Text="Name" Style="{StaticResource Quiet}" FontSize="12" />
@@ -103,8 +103,8 @@
           <DataTemplate x:DataType="local:RecordRow">
             <Grid ColumnSpacing="12" MinHeight="44">
               <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="64" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="3*" />
-                <ColumnDefinition Width="80" /><ColumnDefinition Width="64" /><ColumnDefinition Width="88" />
+                <ColumnDefinition Width="{x:Bind local:RecordRow.Column(64)}" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="{x:Bind local:RecordRow.Column(80)}" /><ColumnDefinition Width="{x:Bind local:RecordRow.Column(64)}" /><ColumnDefinition Width="88" />
               </Grid.ColumnDefinitions>
               <TextBlock Text="{x:Bind Type}" FontWeight="SemiBold" VerticalAlignment="Center" />
               <TextBlock Grid.Column="1" Text="{x:Bind Name}" ToolTipService.ToolTip="{x:Bind FullName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />

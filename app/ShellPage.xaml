@@ -19,7 +19,7 @@
       </ComboBox>
     </NavigationView.PaneCustomContent>
     <NavigationView.FooterMenuItems>
-      <NavigationViewItem x:Name="ExploreItem" Content="All features (advanced)">
+      <NavigationViewItem x:Name="ExploreItem" Content="All features">
         <NavigationViewItem.Icon><FontIcon Glyph="&#xE71D;" /></NavigationViewItem.Icon>
       </NavigationViewItem>
       <NavigationViewItem x:Name="HistoryItem" Content="History and undo">
