@@ -1,5 +1,5 @@
-# Every push to main builds and tests the app, then saves the EXE installer and the Microsoft Store package as a
-# draft release that only maintainers can see. Users get the app from the Store. [skip ci] in a commit message skips this.
+# Every push to main builds and tests the app, then publishes a release with the EXE installer and the Microsoft
+# Store package. The Store version only changes when someone submits a package. [skip ci] in a commit message skips this.
 name: Release
 
 on:
@@ -74,7 +74,7 @@ jobs:
           retention-days: 7
 
   # Only this job may change the repository, and it runs none of the code that was just built.
-  draft:
+  publish:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -85,7 +85,7 @@ jobs:
         with:
           name: release
           path: out
-      - name: Save the draft
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -95,7 +95,11 @@ jobs:
           {
             printf '%s\n' "$MESSAGE" | sed '/^Co-Authored-By:/d'
             echo
-            echo "Draft for submitting to the Microsoft Store: upload the \`.msixupload\` file in Partner Center. Users get the app from the Store, so this isn't published."
+            echo "**Install:** the Microsoft Store is the easiest way to get OpsDesk NS and stay up to date, once it's approved there. This is the newest build: download \`OpsDeskNs-Setup-x64.exe\` and run it. Windows may show a SmartScreen warning, because the installer isn't code-signed yet."
+            echo
+            echo "The \`.msixupload\` file is only for submitting to the Microsoft Store."
+            echo
+            echo "This is an independent project. It isn't made or endorsed by Cloudflare."
           } > notes.md
           (cd out && sha256sum -c --ignore-missing OpsDeskNs-Setup-x64.exe.sha256 OpsDeskNs-x64.zip.sha256)
-          gh release create "v$VERSION" out/* --draft --target "$GITHUB_SHA" --title "OpsDesk NS $VERSION (for the Store)" --notes-file notes.md
+          gh release create "v$VERSION" out/* --target "$GITHUB_SHA" --title "OpsDesk NS $VERSION" --notes-file notes.md --latest
