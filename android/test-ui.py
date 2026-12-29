@@ -572,6 +572,8 @@ def main():
     if apk != "-":
         adb("install", "-r", apk)
     shell("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; cmd uimode night yes")
+    # A slow emulator says that its own System UI isn't responding, right over the app. Trouble with the app is still found in the log.
+    shell("settings put global hide_error_dialogs 1")
     adb("logcat", "-c", check=False)
     for name in wanted or PARTS:
         print(name, flush=True)
