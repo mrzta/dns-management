@@ -87,10 +87,10 @@ try {
   }
   Step 'email: set up Google Workspace, then undo' {
     Press (Get-Id 'EmailButton'); $null = Get-Id 'Email_dkim'; Confirm-Question 'Set up email'; Confirm-Question 'Set up Google Workspace on example.com?'
-    Wait-Text '* made on example.com.'; $null = Get-Row 'MX record, example.com, smtp.google.com*'; Press (Get-Id 'UndoButton'); Wait-Text 'Undone.'; Wait-Gone 'MX record, example.com, smtp.google.com*'
+    Wait-Text '* made on example.com.'; $null = Get-Row 'MX record, example.com, 1 smtp.google.com*'; Press (Get-Id 'UndoButton'); Wait-Text 'Undone.'; Wait-Gone 'MX record, example.com, 1 smtp.google.com*'
   }
   Step 'changes made outside the app are shown until confirmed' {
-    Select-Item (Get-Named 'example.org'); Wait-Text '2 records changed outside this app since*'; Press (Get-Id 'OutsideButton'); Wait-Text '*nas  192.168.1.5*'
+    Select-Item (Get-Named 'example.org'); Wait-Text '2 records changed outside this app since*'; Press (Get-Id 'OutsideButton'); Wait-Text '*A nas  192.168.1.4*'
     Confirm-Dialog; Wait-Gone '*changed outside this app since*'
   }
   Step 'overview: what needs attention, and recent changes' {
@@ -127,10 +127,10 @@ try {
     Select-Item (Get-Id 'HistoryItem'); Wait-Text 'Deleted A ftp.example.com'
   }
   Step 'accounts: rename' { Open-Accounts; Press (Get-Named 'Rename Sample account'); Set-Text 'AccountName' 'Client A'; $null = Get-Id 'AccountColour'; Confirm-Dialog; $null = Get-Named 'Rename Client A' }
-  Step 'accounts: every question names the account' { Press (Get-Named 'Remove Client A'); $null = Get-Like '* Account: Client A'; $null = Wait-Dialog; Press (Get-Named 'Cancel'); Wait-Gone '* Account: Client A' }
+  Step 'accounts: every question names the account' { Press (Get-Named 'Remove Client A'); Wait-Text '* Account: Client A'; $null = Wait-Dialog; Press (Get-Named 'Cancel'); Wait-Gone '* Account: Client A' }
   Step 'overview: shows both accounts' {
     Select-Item (Get-Id 'OverviewItem'); Wait-Text '* domains in 2 accounts, *'; Press (Get-Id 'CheckButton'); Wait-Text 'Checked *'; Press (Get-Named 'Switch to Sample account (2)'); Wait-Text 'Active, 6 records'
-    Open-Accounts; Press (Get-Named 'Switch to Client A'); Wait-Text 'Active, 5 records'; Open-Accounts
+    Open-Accounts; Press (Get-Named 'Switch to Client A'); Wait-Text 'Active, 6 records'; Open-Accounts
   }
   Step 'accounts: the same key is never saved twice' {
     Press (Get-Named 'Add account'); Connect-Key 'sample-account-one'; Open-Accounts

@@ -39,6 +39,7 @@ function Add-Selection([string]$Row) { (Use-Pattern (Get-Row $Row) ([System.Wind
 # Dialogs ignore clicks while they are still sliding in.
 function Wait-Dialog { $button = Get-Id 'PrimaryButton'; Start-Sleep -Milliseconds 350; $button }
 function Confirm-Dialog { Press (Wait-Dialog) }
+function Stop-Dialog { $null = Wait-Dialog; Press (Get-Named 'Cancel'); $null = Wait-Until { -not (Find-By $A::AutomationIdProperty 'PrimaryButton') } 'the dialog to close' }
 # For a question that follows another one, which may still be closing.
 function Confirm-Question([string]$Title) { Wait-Text $Title; Confirm-Dialog }
 function Step([string]$Name, [scriptblock]$Do) { $script:step = $Name; & $Do; "ok    $Name" }

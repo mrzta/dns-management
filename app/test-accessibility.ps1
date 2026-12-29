@@ -12,7 +12,7 @@ public static class Reader {
   /// Collects what a screen reader would be told to say.
   public static void Listen(AutomationElement window) {
     Automation.AddAutomationEventHandler(AutomationElement.NotificationEvent, window, TreeScope.Subtree, (s, e) => { if (e is NotificationEventArgs n) Heard.Enqueue(n.DisplayString); });
-    Automation.AddAutomationEventHandler(AutomationElement.LiveRegionChangedEvent, window, TreeScope.Subtree, (s, e) => { try { Heard.Enqueue(((AutomationElement)s).Current.Name); } catch (Exception) { } });
+    Automation.AddAutomationEventHandler(AutomationElementIdentifiers.LiveRegionChangedEvent, window, TreeScope.Subtree, (s, e) => { try { Heard.Enqueue(((AutomationElement)s).Current.Name); } catch (Exception) { } });
   }
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
@@ -91,19 +91,20 @@ try {
     Tab-To '*#FilterBox'; Send-Key 'ftp'; Wait-Gone 'CAA record*'; Tab-To 'Delete A ftp.example.com#*'; Send-Key '{ENTER}'; $null = Wait-Dialog
     if ((Show-Focus (Get-Focus)) -notlike 'Cancel#*') { throw "Cancel should be ready first, but focus is on $(Show-Focus (Get-Focus))" }
     Tab-To '*#PrimaryButton'; Send-Key '{ENTER}'; Wait-Heard '*Deleted A ftp.example.com.*'
-    Tab-To '*#UndoButton'; Send-Key '{ENTER}'; Wait-Heard '*Undone.*'; Set-Text 'FilterBox' ''; Wait-Text 'CAA record*'
+    Tab-To '*#UndoButton'; Send-Key '{ENTER}'; Wait-Heard '*Undone.*'; $null = Get-Row 'A record, ftp.example.com*'
   }
   Step 'keyboard: after saving a record, focus is still on it' {
     Tab-To 'Edit A ftp.example.com#*'; Send-Key '{ENTER}'; Set-Text 'ValueBox' '192.0.2.99'; Confirm-Dialog; Wait-Heard '*Record saved.*'
     Wait-Until { (Show-Focus (Get-Focus)) -like '*A*ftp.example.com*' } 'focus on the saved record' | Out-Null
+    Set-Text 'FilterBox' ''; Wait-Text 'CAA record*'
   }
   Step 'announced: how many records are selected' { Press (Get-Id 'SelectButton'); Add-Selection 'A record, ftp.example.com*'; Wait-Heard '1 selected' }
 
   # ---- Microsoft's rules on every page ------------------------------------------------
   Check 'several records'; Save-Shot 'select'; Press (Get-Id 'SelectButton'); Check 'records'
-  Press (Get-Id 'AddButton'); $null = Wait-Dialog; Check 'add a record'; Save-Shot 'add'; Press (Get-Named 'Cancel'); Wait-Gone 'Add a record'
+  Press (Get-Id 'AddButton'); $null = Wait-Dialog; Check 'add a record'; Save-Shot 'add'; Stop-Dialog
   Press (Get-Id 'EmailButton'); $null = Wait-Dialog; Check 'set up email'; Save-Shot 'email'; Confirm-Question 'Set up email'
-  Wait-Text 'Set up Google Workspace on*'; $null = Wait-Dialog; Check 'review changes'; Save-Shot 'review'; Press (Get-Named 'Cancel'); Wait-Gone 'Set up Google Workspace on*'
+  Wait-Text 'Set up Google Workspace on*'; $null = Wait-Dialog; Check 'review changes'; Save-Shot 'review'; Stop-Dialog
   Select-Item (Get-Id 'HealthTab'); Check 'health'; Save-Shot 'health'
   Select-Item (Get-Id 'FeaturesTab'); Wait-Text 'Needs the*'; Check 'features'
   Select-Item (Get-Id 'RestoreTab'); Wait-Text '*6 records*'; Check 'restore'
@@ -118,7 +119,7 @@ try {
     function Save-Tour([string]$Prefix) {
       Start-App
       Save-Shot "$Prefix-start"; Press (Get-Like 'Just looking*'); Wait-Text 'Active, 6 records'; Press (Get-Id 'SelectButton'); Save-Shot "$Prefix-records"
-      Press (Get-Id 'AddButton'); $null = Wait-Dialog; Save-Shot "$Prefix-add"; Press (Get-Named 'Cancel'); Wait-Gone 'Add a record'
+      Press (Get-Id 'AddButton'); $null = Wait-Dialog; Save-Shot "$Prefix-add"; Stop-Dialog
       Select-Item (Get-Id 'HealthTab'); Save-Shot "$Prefix-health"; Select-Item (Get-Id 'OverviewItem'); Wait-Text '*to look at'; Save-Shot "$Prefix-overview"
       $process.Kill(); $process.WaitForExit()
     }
