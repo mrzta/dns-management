@@ -16,7 +16,7 @@ public sealed partial class MainWindow : Window
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "App.ico"));
         FitToScreen();
         ShowStart();
-        StartUpdates();
+        ShowVersion();
     }
 
     [LibraryImport("user32")]
@@ -37,88 +37,18 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // ---- Updates: always visible in the title bar, on every page ---------------------
+    /// <summary>The version is always visible at the top. All updates come from the Microsoft Store.</summary>
+    private void ShowVersion()
+    {
+        UpdateButton.Content = $"Version {typeof(MainWindow).Assembly.GetName().Version!.ToString(3)}";
+        ToolTipService.SetToolTip(UpdateButton, "Get updates from the Microsoft Store");
+    }
 
-    private static string CurrentVersion => typeof(MainWindow).Assembly.GetName().Version!.ToString(3);
-
+    private async void UpdateClicked(object sender, RoutedEventArgs e) =>
 #if STORE
-    private void StartUpdates()
-    {
-        UpdateButton.Content = $"Version {CurrentVersion}";
-        ToolTipService.SetToolTip(UpdateButton, "Check for updates in the Microsoft Store");
-    }
-
-    private async void UpdateClicked(object sender, RoutedEventArgs e) => await Windows.System.Launcher.LaunchUriAsync(new("ms-windows-store://downloadsandupdates"));
+        await Windows.System.Launcher.LaunchUriAsync(new("ms-windows-store://downloadsandupdates"));
 #else
-    private static readonly TimeSpan CheckEvery = TimeSpan.FromHours(4);
-    private readonly DispatcherTimer _updateTimer = new() { Interval = CheckEvery };
-    private Update? _update;
-    private bool _updating;
-
-    private async void StartUpdates()
-    {
-        ToolTipService.SetToolTip(UpdateButton, "Check GitHub for a new version");
-        _updateTimer.Tick += async (_, _) => await CheckForUpdateAsync();
-        _updateTimer.Start();
-        await CheckForUpdateAsync();
-    }
-
-    private async void UpdateClicked(object sender, RoutedEventArgs e)
-    {
-        if (_update is null) await CheckForUpdateAsync(asked: true);
-        else await UpdateAsync();
-    }
-
-    private async Task CheckForUpdateAsync(bool asked = false)
-    {
-        if (_updating) return;
-        if (_update is null) UpdateButton.Content = $"Version {CurrentVersion}, checking...";
-        try { _update = await Updater.CheckAsync(); }
-        catch (Exception)
-        {
-            // Being offline is normal, so only mention it when they asked.
-            if (_update is null) UpdateButton.Content = $"Version {CurrentVersion}, check for updates";
-            if (asked) Ui.Announce(UpdateBar, InfoBarSeverity.Warning, "Couldn't check for updates. Check your internet connection and try again.");
-            return;
-        }
-        if (_update is null)
-        {
-            UpdateButton.Content = $"Version {CurrentVersion}, up to date";
-            return;
-        }
-        UpdateButton.Content = $"Update to {_update.Version}";
-        UpdateButton.Style = Ui.Style("AccentButtonStyle");
-        UpdateBar.ActionButton = Ui.Button(Updater.IsInstalled ? "Update now" : "Get it from GitHub", UpdateAsync);
-        Ui.Announce(UpdateBar, InfoBarSeverity.Informational, Updater.IsInstalled
-            ? $"OpsDesk NS {_update.Version} is ready. The app will close, update and open again. Your key and history stay."
-            : $"OpsDesk NS {_update.Version} is ready. Your key and history stay when you switch to it.");
-    }
-
-    private async Task UpdateAsync()
-    {
-        if (_update is not { } update || _updating) return;
-        if (!Updater.IsInstalled)
-        {
-            await Windows.System.Launcher.LaunchUriAsync(new(Updater.ReleasePage));
-            return;
-        }
-        _updating = true;
-        UpdateBar.IsOpen = false;
-        UpdateButton.IsEnabled = false;
-        try
-        {
-            await Updater.InstallAsync(update, new Progress<int>(percent => UpdateButton.Content = $"Downloading {percent}%"));
-            _updateTimer.Stop();
-            Close(); // ends the app normally; Application.Exit() crashed here
-        }
-        catch (Exception e)
-        {
-            _updating = false;
-            UpdateButton.IsEnabled = true;
-            UpdateButton.Content = $"Update to {update.Version}";
-            Ui.Announce(UpdateBar, InfoBarSeverity.Error, e is InvalidDataException ? e.Message : $"The update didn't finish, and nothing was changed. ({e.Message})");
-        }
-    }
+        await Windows.System.Launcher.LaunchUriAsync(new("ms-windows-store://pdp/?ProductId=9MW867H7R9PQ"));
 #endif
 
     public void ShowStart() => Root.Navigate(typeof(StartPage));

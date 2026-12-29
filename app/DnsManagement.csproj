@@ -8,10 +8,8 @@
     <AssemblyName>OpsDeskNs</AssemblyName>
     <Product>OpsDesk NS</Product>
     <Company>OpsDesk</Company>
-    <Version Condition="'$(TestVersion)' == ''">1.3.0</Version>
-    <Version Condition="'$(TestVersion)' != ''">$(TestVersion)</Version>
+    <Version>1.3.0</Version>
     <DefineConstants Condition="'$(ForStore)' == 'true'">$(DefineConstants);STORE</DefineConstants>
-    <DefineConstants Condition="'$(TestVersion)' != ''">$(DefineConstants);UPDATE_TEST</DefineConstants>
     <Platforms>x64</Platforms>
     <Platform>x64</Platform>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

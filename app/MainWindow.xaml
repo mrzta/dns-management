@@ -6,7 +6,6 @@
   <Grid>
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
     <TitleBar x:Name="Bar" Title="OpsDesk NS">
@@ -14,7 +13,6 @@
         <Button x:Name="UpdateButton" Click="UpdateClicked" VerticalAlignment="Center" Padding="10,3" FontSize="12" />
       </TitleBar.RightHeader>
     </TitleBar>
-    <InfoBar x:Name="UpdateBar" Grid.Row="1" Margin="8,0,8,8" />
-    <Frame x:Name="Root" Grid.Row="2" />
+    <Frame x:Name="Root" Grid.Row="1" />
   </Grid>
 </Window>
