@@ -51,12 +51,13 @@ public sealed partial class MainWindow : Window
         await Windows.System.Launcher.LaunchUriAsync(new("ms-windows-store://pdp/?ProductId=9MW867H7R9PQ"));
 #endif
 
-    public void ShowStart() => Root.Navigate(typeof(StartPage));
+    public void ShowStart(StartRequest? request = null) => Root.Navigate(typeof(StartPage), request);
 
-    public void ShowApp()
+    /// <param name="accounts">Opens the Accounts page instead of the first domain.</param>
+    public void ShowApp(bool accounts = false)
     {
-        Bar.Subtitle = Session.Current switch { { IsSample: true } => "Sample data", { IsOffline: true } => "Offline copy, view only", _ => "" };
-        Root.Navigate(typeof(ShellPage));
+        Bar.Subtitle = Session.Current switch { { IsSample: true } => "Sample data", { IsOffline: true } => "Offline copy, view only", var s => s?.Account?.Label ?? "" };
+        Root.Navigate(typeof(ShellPage), accounts);
         Root.BackStack.Clear();
     }
 }

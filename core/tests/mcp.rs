@@ -1,4 +1,4 @@
-use dnscore::{Client, mcp::Server};
+use dnscore::{Client, mcp::{SavedAccount, Server, choose}};
 use serde_json::{Value, json};
 use std::cell::RefCell;
 
@@ -167,4 +167,28 @@ fn speaks_the_protocol() {
     assert_eq!(replies[1]["error"]["code"], -32700);
     assert_eq!((&replies[2]["id"], replies[2]["result"]["tools"].as_array().unwrap().len()), (&json!("two"), 9));
     assert_eq!(replies[3]["error"]["code"], -32601);
+}
+
+#[test]
+fn reads_the_accounts_the_app_saved() {
+    let id = "0123456789abcdef0123456789abcdef";
+    let account = SavedAccount::parse(&format!("v2|{id}|a%2Bb%40example.com|Client%20A%20%7C%20Z%C3%BCrich"));
+    assert_eq!((account.id.as_str(), account.email.as_deref(), account.name.as_str()), (id, Some("a+b@example.com"), "Client A | Z\u{fc}rich"));
+    // Saved by older versions, with and without an email.
+    assert_eq!(SavedAccount::parse("token"), SavedAccount { id: String::new(), email: None, name: "My account".into() });
+    assert_eq!(SavedAccount::parse("me@example.com").email.as_deref(), Some("me@example.com"));
+    // An id is used as a folder name, so anything else is not accepted as one.
+    assert_eq!(SavedAccount::parse("v2|../../x||Bad").id, "");
+}
+
+#[test]
+fn several_accounts_must_be_named() {
+    let account = |name: &str| SavedAccount { id: String::new(), email: None, name: name.into() };
+    let two = [account("Home"), account("Client A")];
+    assert!(choose(&[], None).unwrap_err().contains("Connect in the OpsDesk NS app"));
+    assert_eq!(choose(&two[..1], None), Ok(0));
+    assert_eq!(choose(&two, Some(" client a ")), Ok(1));
+    for error in [choose(&two, None), choose(&two, Some("Other"))] {
+        assert!(error.unwrap_err().contains("\"Home\", \"Client A\""));
+    }
 }

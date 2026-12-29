@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace DnsManagement;
 
@@ -16,25 +17,66 @@ public sealed partial class ShellPage : Page
     private readonly Session _session = Session.Current!;
     private readonly Dictionary<Zone, NavigationViewItem> _items = [];
 
+    private bool _showAccounts;
+
+    protected override void OnNavigatedTo(NavigationEventArgs e) => _showAccounts = e.Parameter is true;
+
     public ShellPage()
     {
         InitializeComponent();
-        Nav.MenuItems.Add(new NavigationViewItemHeader { Content = "Domains" });
-        foreach (var zone in _session.Zones)
+        // One key can reach several Cloudflare accounts, so show which domain belongs to which.
+        var groups = _session.Zones.GroupBy(z => z.AccountName).OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).ToList();
+        if (groups.Count == 0) Nav.MenuItems.Add(new NavigationViewItemHeader { Content = "Domains" });
+        foreach (var group in groups)
         {
-            var item = new NavigationViewItem { Content = zone.Name, Tag = zone, Icon = new FontIcon { Glyph = "\uE774" } };
-            _items[zone] = item;
-            Nav.MenuItems.Add(item);
+            Nav.MenuItems.Add(new NavigationViewItemHeader { Content = groups.Count == 1 ? "Domains" : group.Key });
+            foreach (var zone in group)
+            {
+                var item = new NavigationViewItem { Content = zone.Name, Tag = zone, Icon = new FontIcon { Glyph = "\uE774" } };
+                _items[zone] = item;
+                Nav.MenuItems.Add(item);
+            }
         }
+        ShowAccounts();
         _session.ZoneLoaded += UpdateBadge;
         Unloaded += (_, _) => _session.ZoneLoaded -= UpdateBadge;
         Loaded += async (_, _) =>
         {
-            if (_session.Zones.Count == 0) Empty.Visibility = Visibility.Visible;
-            else Nav.SelectedItem = _items[_session.Zones[0]];
+            if (_showAccounts) Nav.SelectedItem = AccountItem;
+            else if (_session.Zones.Count == 0) Empty.Visibility = Visibility.Visible;
+            else Nav.SelectedItem = _items.Values.First();
             await _session.LoadAllAsync();
         };
     }
+
+    /// <summary>An entry in the account menu. No account means "add another".</summary>
+    private sealed record Choice(Account? Account)
+    {
+        public override string ToString() => Account?.Label ?? "Add another account...";
+    }
+
+    private void ShowAccounts()
+    {
+        if (_session.Account is not { } current)
+        {
+            AccountBox.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var saved = KeyStore.Accounts();
+        if (!saved.Contains(current)) saved.Insert(0, current); // couldn't be saved, but is open
+        var choices = saved.Select(a => new Choice(a)).Append(new Choice((Account?)null)).ToList();
+        AccountBox.ItemsSource = choices;
+        AccountBox.SelectedIndex = saved.IndexOf(current);
+        AccountBox.SelectionChanged += (_, _) =>
+        {
+            if (AccountBox.SelectedItem is not Choice choice || choice.Account == current) return;
+            App.Window.ShowStart(new StartRequest(choice.Account, Adding: choice.Account is null));
+        };
+    }
+
+    // The narrow menu only has room for icons.
+    private void PaneOpening(NavigationView sender, object args) => AccountBox.Visibility = _session.Account is null ? Visibility.Collapsed : Visibility.Visible;
+    private void PaneClosing(NavigationView sender, NavigationViewPaneClosingEventArgs args) => AccountBox.Visibility = Visibility.Collapsed;
 
     private void UpdateBadge(Zone zone)
     {

@@ -1,7 +1,8 @@
 //! opsdesk-ns-mcp                   (uses the key saved by the OpsDesk NS app)
+//! opsdesk-ns-mcp --account NAME    (when the app has several accounts saved)
 //! opsdesk-ns-mcp --key-file PATH   (or set CLOUDFLARE_API_TOKEN, plus CLOUDFLARE_EMAIL for a Global API Key)
 //! opsdesk-ns-mcp --sample          (pretend account)
-use dnscore::{Client, mcp::Server};
+use dnscore::{Client, mcp::{Server, choose}};
 
 #[cfg(windows)]
 mod desktop {
@@ -55,13 +56,17 @@ mod desktop {
         shown.is_ok() && pressed == ALLOW
     }
 
-    /// The key the app keeps in Windows Credential Locker, with the email for Global API Keys.
-    pub fn saved_key() -> Option<(String, Option<String>)> {
-        let vault = windows::Security::Credentials::PasswordVault::new().ok()?;
-        let saved = vault.FindAllByResource(&HSTRING::from("DnsManagement.Cloudflare")).ok()?.GetAt(0).ok()?;
-        saved.RetrievePassword().ok()?;
-        let email = saved.UserName().ok()?.to_string();
-        Some((saved.Password().ok()?.to_string(), (email != "token").then_some(email)))
+    /// The accounts the app keeps in Windows Credential Locker, with their keys.
+    pub fn saved() -> Vec<(dnscore::mcp::SavedAccount, String)> {
+        let read = || -> windows::core::Result<Vec<_>> {
+            let list = windows::Security::Credentials::PasswordVault::new()?.FindAllByResource(&HSTRING::from("DnsManagement.Cloudflare"))?;
+            (0..list.Size()?).map(|i| {
+                let saved = list.GetAt(i)?;
+                saved.RetrievePassword()?;
+                Ok((dnscore::mcp::SavedAccount::parse(&saved.UserName()?.to_string()), saved.Password()?.to_string()))
+            }).collect()
+        };
+        read().unwrap_or_default() // Windows reports "nothing saved" as an error too
     }
 }
 
@@ -70,27 +75,38 @@ mod desktop {
     pub fn approve(_: &str) -> bool {
         false
     }
-    pub fn saved_key() -> Option<(String, Option<String>)> {
-        None
+    pub fn saved() -> Vec<(dnscore::mcp::SavedAccount, String)> {
+        Vec::new()
     }
 }
 
 fn run() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let email = || std::env::var("CLOUDFLARE_EMAIL").ok();
-    let (key, email) = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+    let (key, email, id) = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["--sample"] => return serve(&Client::sample(&std::env::temp_dir().join(format!("opsdesk-ns-mcp-{}", std::process::id())))),
-        ["--key-file", file] => (std::fs::read_to_string(file).map_err(|_| "Couldn't read the key file.")?, email()),
+        ["--key-file", file] => (std::fs::read_to_string(file).map_err(|_| "Couldn't read the key file.")?, email(), String::new()),
+        ["--account", name] => from_app(Some(name))?,
         [] => match std::env::var("CLOUDFLARE_API_TOKEN") {
-            Ok(key) => (key, email()),
-            Err(_) => desktop::saved_key().ok_or("No key found. Connect in the OpsDesk NS app first, or use --key-file PATH.")?,
+            Ok(key) => (key, email(), String::new()),
+            Err(_) => from_app(None)?,
         },
-        _ => return Err("Usage: opsdesk-ns-mcp [--key-file PATH | --sample]".into()),
+        _ => return Err("Usage: opsdesk-ns-mcp [--account NAME | --key-file PATH | --sample]".into()),
     };
-    // Shares its history folder with the desktop app, so changes can be undone there too.
+    // Shares each account's history folder with the desktop app, so changes can be undone there too.
     let local = std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA isn't set.")?;
-    let folder = std::path::PathBuf::from(local).join("DnsManagement");
+    let mut folder = std::path::PathBuf::from(local).join("DnsManagement");
+    if !id.is_empty() {
+        folder = folder.join("accounts").join(id);
+    }
     serve(&Client::connect(key.trim_start_matches('\u{feff}'), email.as_deref(), &folder).map_err(|e| e.message)?)
+}
+
+fn from_app(name: Option<&str>) -> Result<(String, Option<String>, String), String> {
+    let (accounts, mut keys): (Vec<_>, Vec<_>) = desktop::saved().into_iter().unzip();
+    let chosen = choose(&accounts, name)?;
+    let account = accounts[chosen].clone();
+    Ok((keys.swap_remove(chosen), account.email, account.id))
 }
 
 fn serve(client: &Client) -> Result<(), String> {

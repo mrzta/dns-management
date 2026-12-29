@@ -1,16 +1,16 @@
 # Every push to main builds and tests the app, then publishes a release with the EXE installer and the Microsoft
-# Store package. The Store version only changes when someone submits a package. [skip ci] in a commit message skips this.
+# Store package. Pushes to other branches are only built and tested. The Store version only changes when someone submits a package. [skip ci] in a commit message skips this.
 name: Release
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
 
 permissions:
   contents: read
 
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -76,6 +76,7 @@ jobs:
   # Only this job may change the repository, and it runs none of the code that was just built.
   publish:
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

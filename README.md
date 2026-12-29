@@ -11,6 +11,7 @@ A Windows app for managing Cloudflare domains safely. Paste your Cloudflare key 
 - **Restore:** the app keeps local copies of each domain's records, shows what changed, and can go back. The copies also open offline.
 - **Health:** plain explanations of common problems, such as missing email protection or an exposed server, with fixes where they are safe.
 - **All Cloudflare features:** a searchable list of the operations in Cloudflare's API. When your key lacks access, it names the permission to add. Plans, payments and domain purchases are left out on purpose.
+- **Several accounts:** save a key for each Cloudflare account and switch between them. Each keeps its own history and copies.
 - **Sample data:** try everything without a key.
 
 This is an independent project. It isn't made or endorsed by Cloudflare.
@@ -35,7 +36,7 @@ The app stores your key in Windows Credential Locker and sends it only to `api.c
 
 With the Microsoft Store version, the command is just `"opsdesk-ns-mcp.exe"`.
 
-Connect in the app first: the server uses the key the app saved. Use `"args": ["--sample"]` to try it with sample data, or `"args": ["--key-file", "C:\\path\\to\\file"]` for a different key.
+Connect in the app first: the server uses the key the app saved. With several accounts saved, add `"args": ["--account", "Name shown in the app"]`, so changes never go to the wrong one. Use `"args": ["--sample"]` to try it with sample data, or `"args": ["--key-file", "C:\\path\\to\\file"]` for a different key.
 
 The confirmation protects you from an assistant that uses this server. It can't stop one that can also run programs, read your files or control your screen, because that assistant could use your key directly. Give such assistants a separate key with few permissions.
 
