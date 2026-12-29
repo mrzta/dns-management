@@ -1,18 +1,19 @@
 // Collects the licences of everything that ships with the app.
 //   node tools/notices.mjs path/to/cloudflare-api-schemas-LICENSE > THIRD-PARTY-NOTICES.txt
 //   node tools/notices.mjs path/to/cloudflare-api-schemas-LICENSE android > android/app/src/main/assets/licences.txt
+//   node tools/notices.mjs path/to/cloudflare-api-schemas-LICENSE ubuntu > ubuntu/licences.txt
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-const android = process.argv[3] === "android";
-const run = (...args) => execFileSync("cargo", args, { cwd: "core", encoding: "utf8", maxBuffer: 1 << 28 });
-const used = new Set(run("tree", "--edges", "normal", "--prefix", "none", "--format", "{p}", "--target", android ? "aarch64-linux-android" : "x86_64-pc-windows-msvc").split("\n").map((l) => l.trim().split(" ").slice(0, 2).join(" ")));
+const android = process.argv[3] === "android", ubuntu = process.argv[3] === "ubuntu";
+const run = (...args) => execFileSync("cargo", args, { cwd: ubuntu ? "ubuntu" : "core", encoding: "utf8", maxBuffer: 1 << 28 });
+const used = new Set(run("tree", "--edges", "normal", "--prefix", "none", "--format", "{p}", "--target", android ? "aarch64-linux-android" : ubuntu ? "x86_64-unknown-linux-gnu" : "x86_64-pc-windows-msvc").split("\n").map((l) => l.trim().split(" ").slice(0, 2).join(" ")));
 const out = ["This app includes the following third-party software.\n"];
 const add = (title, text) => out.push(`${"=".repeat(70)}\n${title}\n${"=".repeat(70)}\n${text.replace(/\r/g, "").trim()}\n`);
 add("Cloudflare API Schemas (feature list), BSD-3-Clause\nhttps://github.com/cloudflare/api-schemas", readFileSync(process.argv[2], "utf8"));
 for (const p of JSON.parse(run("metadata", "--format-version", "1")).packages) {
-  if (!used.has(`${p.name} v${p.version}`) || p.name === "dnscore") continue;
+  if (!used.has(`${p.name} v${p.version}`) || p.name === "dnscore" || p.name === "opsdesk-ns") continue;
   const dir = dirname(p.manifest_path);
   const files = readdirSync(dir).filter((f) => /^(licen[sc]e|copying|notice)/i.test(f) && !/\.(rs|py)$/.test(f));
   const texts = files.flatMap((f) => { try { return [readFileSync(join(dir, f), "utf8")]; } catch { return []; } });
@@ -48,7 +49,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.`);
-} else {
+} else if (!ubuntu) { // GTK and libadwaita come from Ubuntu's own GNOME snap
   const home = process.env.USERPROFILE, dotnet = join(process.env.ProgramFiles, "dotnet");
   const sdk = readFileSync("app/DnsManagement.csproj", "utf8").match(/Microsoft\.WindowsAppSDK" Version="([^"]+)"/)[1];
   const nuget = join(home, ".nuget", "packages", "microsoft.windowsappsdk", sdk);

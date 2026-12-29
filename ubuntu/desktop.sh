@@ -6,6 +6,9 @@ export XDG_RUNTIME_DIR=/run/user/$(id -u) XDG_CURRENT_DESKTOP=ubuntu:GNOME XDG_S
 sudo loginctl enable-linger "$USER"
 for _ in $(seq 30); do [ -S "$XDG_RUNTIME_DIR/bus" ] && break; sleep 1; done
 export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
+# The usual portal needs GNOME Shell, which isn't here.
+mkdir -p ~/.config/xdg-desktop-portal
+printf '[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.Secret=gnome-keyring\n' > ~/.config/xdg-desktop-portal/portals.conf
 Xvfb :77 -screen 0 1280x860x24 > /dev/null 2>&1 &
 sleep 2
 systemctl --user import-environment DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE GDK_BACKEND

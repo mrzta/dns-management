@@ -21,4 +21,12 @@ for _ in range(20):
     found = [a for a in apps if a and "opsdesk" in (a.get_name() or "").lower()]
     if found and len(walk(found[0])) > 5: break
     time.sleep(1)
+def find(node, name):
+    if node.get_name() == name and node.get_action_iface() and Atspi.Action.get_n_actions(node): return node
+    for i in range(node.get_child_count()):
+        child = node.get_child_at_index(i)
+        hit = child and find(child, name)
+        if hit: return hit
+if len(sys.argv) > 2 and found:
+    print("click:", Atspi.Action.do_action(find(found[0], sys.argv[2]), 0)); time.sleep(5)
 print("\n".join(walk(found[0])) if found else "no app")
