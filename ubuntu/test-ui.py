@@ -2,7 +2,7 @@
 
     bash ubuntu/desktop.sh python3 ubuntu/test-ui.py [part ...]
 
-Parts: records health pages several accounts looks. All of them when none is given. Pictures go to ubuntu/pictures.
+Parts: records health pages several accounts looks wayland. All of them when none is given. Pictures go to ubuntu/pictures.
 """
 import os
 import re
@@ -555,7 +555,43 @@ def looks():
         run("xrdb", "-merge", input="Xft.dpi: 96\n")
 
 
-PARTS = {f.__name__: f for f in (records, health, pages, several, accounts, looks)}
+def wayland():
+    """What Ubuntu's own desktop uses. Tests can't move the mouse there, so this only presses buttons."""
+    weston = subprocess.Popen(["weston", "--backend=headless", "--socket=wayland-77", "--width=1280", "--height=860", "--idle-time=0"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        time.sleep(3)
+        sample(WAYLAND_DISPLAY="wayland-77", GDK_BACKEND="wayland", XDG_SESSION_TYPE="wayland", DISPLAY="")
+        step("opens on Wayland")
+        click("Edit A ftp.example.com")
+        fill("IPv4 address", "192.0.2.77")
+        click("Save")
+        see("Record saved.")
+        see("192.0.2.77")
+        click("Undo")
+        see("Undone.")
+        step("changes a record and undoes it")
+        stop()
+    finally:
+        weston.terminate()
+
+
+def probe():
+    sample()
+    click("Edit A ftp.example.com")
+    fill("IPv4 address", "192.0.2.77")
+    click("Save")
+    t = time.time()
+    for n in range(26):
+        a = time.time()
+        nodes = screen()
+        b = time.time()
+        print(f"{a - t:5.1f} s, looked for {b - a:.2f} s, {len(nodes)} nodes, first {nodes[0].role if nodes else None}, saved: {bool(look('Record saved.', nodes=nodes))}, undo: {[n.role for n in nodes if n.name == 'Undo']}, 77: {bool(look('192.0.2.77', nodes=nodes))}, dialogs: {[(n.role, n.name, n.shown) for n in nodes if 'dialog' in n.role or n.role == 'alert']}", flush=True)
+        if n % 5 == 1:
+            picture(f"probe-{n:02}")
+        time.sleep(0.4)
+
+
+PARTS = {f.__name__: f for f in (records, health, pages, several, accounts, looks, wayland, probe)}
 
 
 def main():
