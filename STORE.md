@@ -13,11 +13,9 @@ Submit the **MSIX**. The Store signs it, so it needs no certificate and shows no
 
 ## Every release
 
-Users get the app and its updates from the Microsoft Store.
+Every push to `main` builds and tests the app on GitHub, then publishes a [release](https://github.com/mrzta/dns-management/releases) with the EXE installer and the Store package (`.msixupload`). The last version number goes up by itself. To raise the first two, change `Version` in `app/DnsManagement.csproj`. To push without releasing, put `[skip ci]` in the commit message.
 
-Every push to `main` builds and tests the app on GitHub, and saves the EXE installer and the Store package (`.msixupload`) as a **draft** on the [releases page](https://github.com/mrzta/dns-management/releases). Only people who can change this repository see drafts. The last version number goes up by itself. To raise the first two, change `Version` in `app/DnsManagement.csproj`. To push without building, put `[skip ci]` in the commit message.
-
-To update the Store, download the `.msixupload` from the newest draft and submit it in Partner Center. Under device families, keep only Windows Desktop. The texts are in [store/listing.md](store/listing.md), and the images are in `store/`.
+So GitHub is usually ahead of the Store. To update the Store, download the `.msixupload` from the [latest release](https://github.com/mrzta/dns-management/releases/latest) and submit it in Partner Center. Under device families, keep only Windows Desktop. The texts are in [store/listing.md](store/listing.md), and the images are in `store/`.
 
 GitHub reads the publisher details from the `STORE_IDENTITY` secret, which holds the contents of `store/identity.json`.
 
