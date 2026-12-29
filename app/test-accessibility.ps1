@@ -27,6 +27,17 @@ $scanner = "$PSScriptRoot\..\tools\a11y\bin\Release\net11.0-windows\a11y.exe"
 $script:problems = [System.Collections.Generic.List[string]]::new()
 $script:known = [System.Collections.Generic.HashSet[string]]::new()
 
+# Notes a failure and carries on, so one run shows everything that is wrong.
+function Step([string]$Name, [scriptblock]$Do) {
+  $script:step = $Name
+  try { & $Do; "ok    $Name" }
+  catch {
+    $script:problems.Add("$_"); "FAIL  $_"
+    if ($process.HasExited) { throw "The app closed with code $($process.ExitCode)" }
+    Save-Shot ('failed-' + ($Name -replace '\W+', '-'))
+    if (Find-By $A::AutomationIdProperty 'PrimaryButton') { Send-Key '{ESC}'; Start-Sleep -Milliseconds 600 }
+  }
+}
 function Start-App {
   $script:process = Start-Process $Exe '--ignore-saved-key' -PassThru
   $script:window = Wait-Until { $process.Refresh(); if ($process.MainWindowHandle -ne 0) { $A::FromHandle($process.MainWindowHandle) } } 'the window' 20
@@ -94,6 +105,7 @@ try {
     Tab-To '*#UndoButton'; Send-Key '{ENTER}'; Wait-Heard '*Undone.*'; $null = Get-Row 'A record, ftp.example.com*'
   }
   Step 'keyboard: after saving a record, focus is still on it' {
+    Set-Text 'FilterBox' 'ftp'; Wait-Gone 'CAA record*'
     Tab-To 'Edit A ftp.example.com#*'; Send-Key '{ENTER}'; Set-Text 'ValueBox' '192.0.2.99'; Confirm-Dialog; Wait-Heard '*Record saved.*'
     Wait-Until { (Show-Focus (Get-Focus)) -like '*A*ftp.example.com*' } 'focus on the saved record' | Out-Null
     Set-Text 'FilterBox' ''; Wait-Text 'CAA record*'
@@ -101,23 +113,25 @@ try {
   Step 'announced: how many records are selected' { Press (Get-Id 'SelectButton'); Add-Selection 'A record, ftp.example.com*'; Wait-Heard '1 selected' }
 
   # ---- Microsoft's rules on every page ------------------------------------------------
-  Check 'several records'; Save-Shot 'select'; Press (Get-Id 'SelectButton'); Check 'records'
-  Press (Get-Id 'AddButton'); $null = Wait-Dialog; Check 'add a record'; Save-Shot 'add'; Stop-Dialog
-  Press (Get-Id 'EmailButton'); $null = Wait-Dialog; Check 'set up email'; Save-Shot 'email'; Confirm-Question 'Set up email'
-  Wait-Text 'Set up Google Workspace on*'; $null = Wait-Dialog; Check 'review changes'; Save-Shot 'review'; Stop-Dialog
-  Select-Item (Get-Id 'HealthTab'); Check 'health'; Save-Shot 'health'
-  Select-Item (Get-Id 'FeaturesTab'); Wait-Text 'Needs the*'; Check 'features'
-  Select-Item (Get-Id 'RestoreTab'); Wait-Text '*6 records*'; Check 'restore'
-  Select-Item (Get-Named 'example.org'); Wait-Text '*changed outside this app since*'; Check 'changes made elsewhere'; Save-Shot 'outside'
-  Select-Item (Get-Id 'OverviewItem'); Wait-Text '*to look at'; Check 'overview'; Save-Shot 'overview'
-  Select-Item (Get-Id 'HistoryItem'); Wait-Text 'Changed A ftp*'; Check 'history'
-  Select-Item (Get-Id 'ExploreItem'); $null = Get-Row '*, For a domain, * action*'; Check 'all features'
-  Select-Item (Get-Id 'AccountItem'); $null = Get-Named 'Leave'; Check 'accounts'
+  Step 'scan: records' { Check 'several records'; Save-Shot 'select'; Press (Get-Id 'SelectButton'); Check 'records' }
+  Step 'scan: add a record' { Press (Get-Id 'AddButton'); $null = Wait-Dialog; Check 'add a record'; Save-Shot 'add'; Stop-Dialog }
+  Step 'scan: set up email' {
+    Press (Get-Id 'EmailButton'); $null = Wait-Dialog; Check 'set up email'; Save-Shot 'email'; Confirm-Dialog
+    Wait-Text 'Set up Google Workspace on*'; $null = Wait-Dialog; Check 'review changes'; Save-Shot 'review'; Stop-Dialog
+  }
+  Step 'scan: health' { Select-Item (Get-Id 'HealthTab'); Check 'health'; Save-Shot 'health' }
+  Step 'scan: features' { Select-Item (Get-Id 'FeaturesTab'); Wait-Text 'Needs the*'; Check 'features' }
+  Step 'scan: restore' { Select-Item (Get-Id 'RestoreTab'); Wait-Text '*6 records*'; Check 'restore' }
+  Step 'scan: changes made elsewhere' { Select-Item (Get-Named 'example.org'); Wait-Text '*changed outside this app since*'; Check 'changes made elsewhere'; Save-Shot 'outside' }
+  Step 'scan: overview' { Select-Item (Get-Id 'OverviewItem'); Wait-Text '*to look at'; Check 'overview'; Save-Shot 'overview' }
+  Step 'scan: history' { Select-Item (Get-Id 'HistoryItem'); Wait-Text 'Changed A ftp*'; Check 'history'; Save-Shot 'history' }
+  Step 'scan: all features' { Select-Item (Get-Id 'ExploreItem'); $null = Get-Row '*, For a domain, * action*'; Check 'all features' }
+  Step 'scan: accounts' { Select-Item (Get-Id 'AccountItem'); $null = Get-Named 'Leave'; Check 'accounts' }
 
   # ---- High contrast and large text ----------------------------------------------------
   if ($Shots -and $env:GITHUB_ACTIONS) {
     function Save-Tour([string]$Prefix) {
-      Start-App
+      $script:step = $Prefix; Start-App
       Save-Shot "$Prefix-start"; Press (Get-Like 'Just looking*'); Wait-Text 'Active, 6 records'; Press (Get-Id 'SelectButton'); Save-Shot "$Prefix-records"
       Press (Get-Id 'AddButton'); $null = Wait-Dialog; Save-Shot "$Prefix-add"; Stop-Dialog
       Select-Item (Get-Id 'HealthTab'); Save-Shot "$Prefix-health"; Select-Item (Get-Id 'OverviewItem'); Wait-Text '*to look at'; Save-Shot "$Prefix-overview"

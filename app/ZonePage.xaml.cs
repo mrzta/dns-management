@@ -19,6 +19,7 @@ public sealed partial class ZonePage : Page
     private bool _featuresLoaded;
     private string? _undoId;
     private Zone? _undoZone;
+    private int _focusRow = -1; // where the keyboard goes once the list is rebuilt
 
     public ZonePage() => InitializeComponent();
 
@@ -68,13 +69,22 @@ public sealed partial class ZonePage : Page
             .Where(r => (type == AllTypes || r.Type == type) && (Has(r.FullName) || Has(r.Value) || Has(r.Comment))).ToList();
         var scroller = FindScroller(List);
         var offset = scroller?.VerticalOffset ?? 0;
-        var focused = FocusedRow();
+        if (FocusedRow() is >= 0 and var at) _focusRow = at;
         List.ItemsSource = rows;
         if (offset > 0) DispatcherQueue.TryEnqueue(() => scroller!.ChangeView(null, offset, null, true)); // keep their place
-        if (focused >= 0 && rows.Count > 0) DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => (List.ContainerFromIndex(Math.Min(focused, rows.Count - 1)) as Control)?.Focus(FocusState.Programmatic));
+        if (_focusRow >= 0) DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, FocusRow);
         NoRecords.Text = _zone.Records.Count == 0 ? "No records yet. Choose Add record to create the first one." : "Nothing matches your filter.";
         NoRecords.Visibility = _zone.Loaded && rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         bool Has(string value) => value.Contains(text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void FocusRow()
+    {
+        if (_focusRow < 0 || List.Items.Count == 0) return;
+        var at = Math.Min(_focusRow, List.Items.Count - 1);
+        List.ScrollIntoView(List.Items[at]);
+        List.UpdateLayout(); // rows only exist after this
+        if (List.ContainerFromIndex(at) is Control row && row.Focus(FocusState.Programmatic)) _focusRow = -1;
     }
 
     /// <summary>The row the keyboard is in, or -1.</summary>
@@ -302,6 +312,7 @@ public sealed partial class ZonePage : Page
         var dialog = new RecordDialog(_session, _zone, row?.Json ?? template, isNew: row is null);
         await Ui.ShowAsync(dialog, XamlRoot);
         if (dialog.HistoryId is not { } id) return;
+        if (row is not null) _focusRow = List.Items.IndexOf(row);
         Say(row is null ? "Record added." : "Record saved.", undoId: id);
         await RunAsync(() => _session.LoadAsync(_zone));
     }
@@ -309,6 +320,7 @@ public sealed partial class ZonePage : Page
     private async Task DeleteAsync(RecordRow row)
     {
         if (!await AskAsync("Delete this record?", $"{row.Type}  {row.FullName}\n{row.Value}\n\nAnything using it will stop working. You can undo this from History.", "Delete")) return;
+        _focusRow = List.Items.IndexOf(row);
         await RunAsync(async () =>
         {
             var reply = await _session.CallAsync("delete_record", ("zone_id", _zone.Id), ("record_id", row.Id), ("seen", (string?)row.Json["modified_on"]));

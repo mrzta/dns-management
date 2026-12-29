@@ -120,7 +120,7 @@ try {
     Connect-Key 'sample-account-one'
     Press-InRow 'A record, ftp.example.com*' 'Delete'; Confirm-Dialog; Wait-Text 'Deleted A ftp.example.com.'
     Open-Accounts; Press (Get-Named 'Add account'); Connect-Key 'sample-account-two'
-    Select-Item (Get-Id 'HistoryItem'); Wait-Text 'No changes yet.'
+    Select-Item (Get-Id 'HistoryItem'); Wait-Text '2 changed outside this app on example.org'; if (Get-Like 'Deleted A *') { throw 'It shows the other account''s history' }
   }
   Step 'accounts: switch' {
     Open-Accounts; Press (Get-Named 'Switch to Sample account'); Wait-Text 'Active, 6 records'
