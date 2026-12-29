@@ -20,6 +20,7 @@ Requires a Cloudflare account. No account? Choose "Try with sample data" to look
 OpsDesk NS (short for name server) makes changing DNS less scary. Paste your Cloudflare key once and your domains load by themselves.
 
 - Add, edit, delete and search DNS records across all your domains
+- Use several Cloudflare accounts, each with its own history
 - Undo record, DNSSEC and setting changes
 - Go back to an earlier copy of a domain's records, after seeing exactly what will change
 - Get plain explanations of common problems, such as missing email protection

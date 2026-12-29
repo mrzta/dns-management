@@ -5,7 +5,7 @@ OpsDesk NS collects nothing. It has no analytics, ads, accounts or servers of it
 - **Your Cloudflare key**, and your Cloudflare login email if you use a Global API Key, are stored in Windows Credential Locker and sent only to `api.cloudflare.com` over HTTPS. If you use a Microsoft account, Windows may sync Credential Locker between your own devices.
 - **Updates** come from the Microsoft Store. The app itself connects only to Cloudflare.
 - **Copies of your DNS records and your change history** are stored on your PC in your user profile, so you can undo and restore. They aren't encrypted by the app. Earlier values are kept only for DNS records, DNSSEC and zone settings, because other features can include secrets.
-- **Removing your data:** open "Your key" in the app to remove the key, and to delete the local copies and history.
+- **Removing your data:** open "Accounts" in the app to remove a key, and to delete that account's local copies and history.
 
 - **Uninstalling** the Microsoft Store version also deletes the local copies and history. To be sure the key is gone, remove it in the app first.
 

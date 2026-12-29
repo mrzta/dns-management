@@ -8,7 +8,7 @@
     </StackPanel>
     <ScrollViewer x:Name="Form">
       <StackPanel MaxWidth="460" Margin="24,72,24,24" Spacing="16">
-        <TextBlock Text="Connect to Cloudflare" Style="{StaticResource TitleLargeTextBlockStyle}" TextWrapping="Wrap" />
+        <TextBlock x:Name="Heading" Text="Connect to Cloudflare" Style="{StaticResource TitleLargeTextBlockStyle}" TextWrapping="Wrap" />
         <TextBlock Text="Paste your key once. Your domains and everything your key can reach will load by themselves." Style="{StaticResource Quiet}" />
         <InfoBar x:Name="Problem" Severity="Error" IsClosable="False" />
         <PasswordBox x:Name="KeyBox" Header="Cloudflare key" PlaceholderText="Paste your API token here" PasswordChanged="KeyChanged" KeyDown="KeyPressed" />
@@ -16,6 +16,8 @@
         <Button x:Name="ConnectButton" Content="Connect" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Click="ConnectClicked" IsEnabled="False" />
         <Button x:Name="RetryButton" Content="Try again with my saved key" HorizontalAlignment="Stretch" Click="RetryClicked" Visibility="Collapsed" />
         <Button x:Name="OfflineButton" Content="Open the copy on this PC (view only)" HorizontalAlignment="Stretch" Click="OfflineClicked" Visibility="Collapsed" />
+        <Button x:Name="CancelButton" Content="Cancel" HorizontalAlignment="Stretch" Click="CancelClicked" Visibility="Collapsed" />
+        <StackPanel x:Name="Others" Spacing="8" />
         <Border Style="{StaticResource Card}">
           <StackPanel Spacing="8">
             <TextBlock Text="Don't have a key?" Style="{StaticResource BodyStrongTextBlockStyle}" />
@@ -25,7 +27,7 @@
         </Border>
         <TextBlock Style="{StaticResource Quiet}" FontSize="12" Text="Your key is encrypted by Windows on this PC and sent only to Cloudflare." />
         <TextBlock Style="{StaticResource Quiet}" FontSize="12" Text="This is an independent app. It isn't made or endorsed by Cloudflare. Cloudflare is a trademark of Cloudflare, Inc." />
-        <HyperlinkButton Content="Just looking? Try with sample data" Click="SampleClicked" Padding="0" />
+        <HyperlinkButton x:Name="SampleButton" Content="Just looking? Try with sample data" Click="SampleClicked" Padding="0" />
       </StackPanel>
     </ScrollViewer>
   </Grid>

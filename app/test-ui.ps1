@@ -36,7 +36,9 @@ function Select-Item($Element) { (Use-Pattern $Element ([System.Windows.Automati
 function Set-Text([string]$Id, [string]$Value) { (Use-Pattern (Get-Id $Id) ([System.Windows.Automation.ValuePattern])).SetValue($Value) }
 function Get-Row([string]$Pattern) { Wait-Until { Get-Like $Pattern } "row '$Pattern'" }
 function Press-InRow([string]$Row, [string]$Button) { Press (Wait-Until { Find-By $A::NameProperty $Button (Get-Row $Row) } "'$Button' in '$Row'") }
-function Confirm-Dialog { Press (Get-Id 'PrimaryButton') }
+# Dialogs ignore clicks while they are still sliding in.
+function Wait-Dialog { $button = Get-Id 'PrimaryButton'; Start-Sleep -Milliseconds 350; $button }
+function Confirm-Dialog { Press (Wait-Dialog) }
 function Step([string]$Name, [scriptblock]$Do) { $script:step = $Name; & $Do; "ok    $Name" }
 
 if ($Package) {
@@ -73,7 +75,7 @@ try {
     Press (Get-Id 'UndoButton'); Wait-Text 'Undone.'; $null = Get-Row 'A record, ftp.example.com*'
   }
   Step 'cancel deletes nothing' {
-    Press-InRow 'A record, ftp.example.com*' 'Delete'; Press (Get-Named 'Cancel'); Wait-Gone 'Delete this record?'; $null = Get-Row 'A record, ftp.example.com*'
+    Press-InRow 'A record, ftp.example.com*' 'Delete'; $null = Wait-Dialog; Press (Get-Named 'Cancel'); Wait-Gone 'Delete this record?'; $null = Get-Row 'A record, ftp.example.com*'
   }
   Step 'a bad value is explained and keeps what was typed' {
     Press (Get-Id 'AddButton'); Set-Text 'NameBox' 'api'; Set-Text 'ValueBox' 'not-an-ip'; Confirm-Dialog; Wait-Text '*is not an IPv4 address*'
@@ -119,6 +121,30 @@ try {
   }
   Step 'history lists the changes' { Select-Item (Get-Id 'HistoryItem'); Wait-Text 'Changed setting always use https*'; Wait-Text 'Changed DNSSEC*'; Wait-Text 'Purge Cached Content for example.com' }
   Step 'leave the sample account' { Select-Item (Get-Id 'AccountItem'); Press (Get-Named 'Leave'); $null = Get-Id 'KeyBox' }
+
+  # Test keys that start with "sample-" open separate pretend accounts.
+  function Connect-Key([string]$Key) { Set-Text 'KeyBox' $Key; Press (Get-Id 'ConnectButton'); Wait-Text 'Active, 6 records' }
+  function Open-Accounts { Select-Item (Get-Id 'AccountItem'); $null = Get-Named 'Add account' }
+  Step 'accounts: add two, each with its own history' {
+    Connect-Key 'sample-account-one'
+    Press-InRow 'A record, ftp.example.com*' 'Delete'; Confirm-Dialog; Wait-Text 'Deleted A ftp.example.com.'
+    Open-Accounts; Press (Get-Named 'Add account'); Connect-Key 'sample-account-two'
+    Select-Item (Get-Id 'HistoryItem'); Wait-Text 'No changes yet.'
+  }
+  Step 'accounts: switch' {
+    Open-Accounts; Press (Get-Named 'Switch to Sample account'); Wait-Text 'Active, 6 records'
+    Select-Item (Get-Id 'HistoryItem'); Wait-Text 'Deleted A ftp.example.com'
+  }
+  Step 'accounts: rename' { Open-Accounts; Press (Get-Named 'Rename Sample account'); Set-Text 'AccountName' 'Client A'; Confirm-Dialog; $null = Get-Named 'Rename Client A' }
+  Step 'accounts: the same key is never saved twice' {
+    Press (Get-Named 'Add account'); Connect-Key 'sample-account-one'; Open-Accounts
+    $names = @($script:window.FindAll($Tree, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ -like 'Rename *' } | Select-Object -Unique)
+    if ($names.Count -ne 2) { throw "expected 2 accounts, found: $($names -join ', ')" }
+  }
+  Step 'accounts: cancel adding goes back' { Press (Get-Named 'Add account'); Press (Get-Id 'CancelButton'); Wait-Text 'Active, 6 records' }
+  Step 'accounts: remove one, and the other opens' {
+    Open-Accounts; Press (Get-Named 'Remove Client A'); Confirm-Dialog; Wait-Text 'Active, 6 records'; Open-Accounts; Wait-Gone 'Rename Client A'; $null = Get-Named 'Rename Sample account (2)'
+  }
   'All steps passed.'
 } catch {
   "FAIL  $($_.Exception.Message)"
