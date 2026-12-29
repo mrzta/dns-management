@@ -16,8 +16,15 @@ public sealed partial class RecordRow(JsonNode json, Zone zone)
     public string Proxy => (bool?)Json["proxied"] == true ? "Proxied" : "DNS only";
     public string Comment => (string?)Json["comment"] ?? "";
     public bool CanEdit => Zone.CanEdit;
+    // Screen readers list buttons on their own, so each one says what it belongs to.
+    public string EditLabel => $"Edit {Type} {FullName}";
+    public string DeleteLabel => $"Delete {Type} {FullName}";
 
     /// <summary>What screen readers announce for the row.</summary>
+    private static readonly double TextScale = new Windows.UI.ViewManagement.UISettings().TextScaleFactor;
+    /// <summary>A column that grows with the text size chosen in Windows.</summary>
+    public static Microsoft.UI.Xaml.GridLength Column(double width) => new(width * (1 + (TextScale - 1) / 2));
+
     public override string ToString() => $"{Type} record, {FullName}, {Value}, {Proxy}";
 
     public static string ShortName(string name, string zone) =>

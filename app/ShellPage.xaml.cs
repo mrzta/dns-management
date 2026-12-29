@@ -1,11 +1,26 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace DnsManagement;
 
 /// <summary>Where a search result or menu item leads.</summary>
 public sealed record ZoneTarget(Zone Zone, string Filter = "");
+
+/// <param name="Accounts">Open the Accounts page.</param>
+/// <param name="ZoneName">Open this domain instead of the first one.</param>
+public sealed record ShellRequest(bool Accounts = false, string? ZoneName = null);
+
+/// <summary>An entry in the account menu. No account means "add another".</summary>
+public sealed partial class AccountChoice(Account? account)
+{
+    public Account? Account { get; } = account;
+    public string Label => Account?.Label ?? "Add another account...";
+    public Brush Brush => Account is null ? new SolidColorBrush(Microsoft.UI.Colors.Transparent) : AccountColours.BrushOf(Account);
+    public override string ToString() => Label;
+}
 
 public sealed partial class ShellPage : Page
 {
@@ -17,13 +32,17 @@ public sealed partial class ShellPage : Page
     private readonly Session _session = Session.Current!;
     private readonly Dictionary<Zone, NavigationViewItem> _items = [];
 
-    private bool _showAccounts;
+    private readonly NavigationViewItem _overview = new() { Content = "Overview", Icon = new FontIcon { Glyph = "\uE80F" } };
+    private readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMinutes(15) };
+    private ShellRequest _request = new();
 
-    protected override void OnNavigatedTo(NavigationEventArgs e) => _showAccounts = e.Parameter is true;
+    protected override void OnNavigatedTo(NavigationEventArgs e) => _request = e.Parameter as ShellRequest ?? new();
 
     public ShellPage()
     {
         InitializeComponent();
+        AutomationProperties.SetAutomationId(_overview, "OverviewItem");
+        Nav.MenuItems.Add(_overview);
         // One key can reach several Cloudflare accounts, so show which domain belongs to which.
         var groups = _session.Zones.GroupBy(z => z.AccountName).OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).ToList();
         if (groups.Count == 0) Nav.MenuItems.Add(new NavigationViewItemHeader { Content = "Domains" });
@@ -39,21 +58,25 @@ public sealed partial class ShellPage : Page
         }
         ShowAccounts();
         _session.ZoneLoaded += UpdateBadge;
-        Unloaded += (_, _) => _session.ZoneLoaded -= UpdateBadge;
+        // Notices changes made elsewhere while the app stays open.
+        _watch.Tick += async (_, _) => await _session.CheckAllAsync();
+        if (!_session.IsOffline) _watch.Start();
+        Unloaded += (_, _) =>
+        {
+            _watch.Stop();
+            _session.ZoneLoaded -= UpdateBadge;
+        };
         Loaded += async (_, _) =>
         {
-            if (_showAccounts) Nav.SelectedItem = AccountItem;
+            if (_request.Accounts) Nav.SelectedItem = AccountItem;
+            else if (_items.Keys.FirstOrDefault(z => z.Name == _request.ZoneName) is { } wanted) Nav.SelectedItem = _items[wanted];
             else if (_session.Zones.Count == 0) Empty.Visibility = Visibility.Visible;
             else Nav.SelectedItem = _items.Values.First();
             await _session.LoadAllAsync();
         };
     }
 
-    /// <summary>An entry in the account menu. No account means "add another".</summary>
-    private sealed record Choice(Account? Account)
-    {
-        public override string ToString() => Account?.Label ?? "Add another account...";
-    }
+    public void Open(Zone zone) => Nav.SelectedItem = _items[zone];
 
     private void ShowAccounts()
     {
@@ -62,14 +85,16 @@ public sealed partial class ShellPage : Page
             AccountBox.Visibility = Visibility.Collapsed;
             return;
         }
+        AccountStripe.Background = AccountColours.BrushOf(current);
+        AccountStripe.Visibility = Visibility.Visible;
         var saved = KeyStore.Accounts();
         if (!saved.Contains(current)) saved.Insert(0, current); // couldn't be saved, but is open
-        var choices = saved.Select(a => new Choice(a)).Append(new Choice((Account?)null)).ToList();
+        var choices = saved.Select(a => new AccountChoice(a)).Append(new AccountChoice(null)).ToList();
         AccountBox.ItemsSource = choices;
         AccountBox.SelectedIndex = saved.IndexOf(current);
         AccountBox.SelectionChanged += (_, _) =>
         {
-            if (AccountBox.SelectedItem is not Choice choice || choice.Account == current) return;
+            if (AccountBox.SelectedItem is not AccountChoice choice || choice.Account == current) return;
             App.Window.ShowStart(new StartRequest(choice.Account, Adding: choice.Account is null));
         };
     }
@@ -81,14 +106,18 @@ public sealed partial class ShellPage : Page
     private void UpdateBadge(Zone zone)
     {
         var item = _items[zone];
-        item.InfoBadge = zone.Warnings > 0 ? new InfoBadge { Value = zone.Warnings } : null;
-        ToolTipService.SetToolTip(item, zone.Error ?? $"{zone.Records.Count} records, {zone.Warnings} to look at");
+        var attention = zone.Warnings + zone.OutsideCount;
+        item.InfoBadge = attention > 0 ? new InfoBadge { Value = attention } : null;
+        var tip = zone.Error ?? $"{zone.Records.Count} records, {attention} to look at{(zone.OutsideCount > 0 ? $", {zone.OutsideCount} changed outside this app" : "")}";
+        ToolTipService.SetToolTip(item, tip);
+        AutomationProperties.SetHelpText(item, tip); // badges aren't read out
     }
 
     private void NavChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         Empty.Visibility = Visibility.Collapsed;
-        if (ReferenceEquals(args.SelectedItem, ExploreItem)) Body.Navigate(typeof(ExplorePage));
+        if (ReferenceEquals(args.SelectedItem, _overview)) Body.Navigate(typeof(OverviewPage));
+        else if (ReferenceEquals(args.SelectedItem, ExploreItem)) Body.Navigate(typeof(ExplorePage));
         else if (ReferenceEquals(args.SelectedItem, HistoryItem)) Body.Navigate(typeof(HistoryPage));
         else if (ReferenceEquals(args.SelectedItem, AccountItem)) Body.Navigate(typeof(AccountPage));
         else if (args.SelectedItem is NavigationViewItem { Tag: Zone zone }) Body.Navigate(typeof(ZonePage), new ZoneTarget(zone));

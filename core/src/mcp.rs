@@ -8,6 +8,8 @@ pub struct Server<'a> {
     pub client: &'a Client,
     /// Asks the person. The assistant has no way to answer this itself.
     pub approve: &'a dyn Fn(&str) -> bool,
+    /// Shown in every question when the person has named accounts.
+    pub account: Option<String>,
 }
 
 /// An account the desktop app saved. The format is written by app/KeyStore.cs.
@@ -125,6 +127,10 @@ impl Server<'_> {
     }
 
     fn ask(&self, question: String) -> Result<(), Error> {
+        let question = match &self.account {
+            Some(name) => format!("Account: {}\n\n{question}", shown(name)?),
+            None => question,
+        };
         if (self.approve)(&question) { Ok(()) } else { Err(Error::new(Kind::Permission, "The person said no, so nothing was changed. Don't try again unless they ask.")) }
     }
 
@@ -189,7 +195,7 @@ impl Server<'_> {
                     Some("update") => format!("This CHANGES the record back:\n\n{}", describe_change(after, before)?),
                     Some("setting") => format!("This changes the setting \"{}\" from {} back to {}.", shown(&plain(&before["id"]))?, shown(&plain(&after["value"]))?, shown(&plain(&before["value"]))?),
                     Some("dnssec") => format!("This changes DNSSEC from {} back to {}.\n\nIf the DS record where you bought the domain doesn't match, your website and email can stop working.", shown(&plain(&after["status"]))?, shown(&plain(&before["status"]))?),
-                    Some("restore") => format!("This reverses a restore of {} records, putting them back as they were before it.", before["count"]),
+                    Some("batch") => format!("This reverses \"{}\", which changed {} records.", shown(&plain(&before["title"]))?, before["count"]),
                     _ => return Err(Error::new(Kind::Invalid, "That change can't be undone.")),
                 };
                 self.ask(format!("It wants to UNDO an earlier change to {}.\n\n{what}", shown(&plain(&entry["zone"]))?))?;

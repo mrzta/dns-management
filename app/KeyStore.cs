@@ -77,7 +77,7 @@ internal static class KeyStore
     {
         string? last = null;
         try { last = File.ReadAllText(LastFile); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        return accounts.Find(a => a.Entry == last) ?? accounts.FirstOrDefault();
+        return accounts.Find(a => last == Mark(a) || last == a.Entry) ?? accounts.FirstOrDefault(); // up to 1.3 it was the entry itself
     }
 
     public static void Remember(Account account)
@@ -85,10 +85,13 @@ internal static class KeyStore
         try
         {
             Directory.CreateDirectory(Session.DataFolder);
-            File.WriteAllText(LastFile, account.Entry);
+            File.WriteAllText(LastFile, Mark(account));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // only a convenience
     }
+
+    /// <summary>Recognises an account without writing its name or email to a file.</summary>
+    private static string Mark(Account account) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(account.Entry)));
 
     /// <summary>The same Cloudflare account always gets the same id, so adding it again brings its history back.</summary>
     public static string IdFor(IEnumerable<string> cloudflareAccounts, string key)

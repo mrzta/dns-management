@@ -19,5 +19,7 @@ core/target/
 app/bin/
 app/obj/
 app/Generated Files/
+tools/a11y/bin/
+tools/a11y/obj/
 dist/
 *.user
