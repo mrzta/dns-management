@@ -3,6 +3,7 @@
 **Name:** OpsDesk NS
 **Category:** Developer tools
 **Price:** Free
+**Website:** https://opsdesk.tools
 **Privacy policy:** https://github.com/mrzta/dns-management/blob/main/PRIVACY.md
 **Support:** https://github.com/mrzta/dns-management/issues
 **Logo:** store-logo-300.png

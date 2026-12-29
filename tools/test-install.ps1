@@ -1,9 +1,9 @@
 # Installs each package the way a user would, runs the app and the MCP server, and uninstalls again.
 #   pwsh tools/test-install.ps1 -Kind exe | msix      (msix needs Windows Developer Mode)
-param([Parameter(Mandatory)][ValidateSet('exe', 'msix')][string]$Kind)
+param([Parameter(Mandatory)][ValidateSet('exe', 'msix')][string]$Kind, [string]$Version)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$version = ([xml](Get-Content "$root\app\DnsManagement.csproj")).Project.PropertyGroup.Version | Where-Object { $_ }
+if (-not $Version) { $Version = ([xml](Get-Content "$root\app\DnsManagement.csproj")).SelectNodes('//Version').InnerText | Where-Object { $_ -match '^\d' } }
 function Assert($Condition, [string]$What) { if (-not $Condition) { throw "FAIL  $What" }; "ok    $What" }
 
 if ($Kind -eq 'exe') {
@@ -18,13 +18,13 @@ if ($Kind -eq 'exe') {
   & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp /DTestBuild "/DAppVersion=$version" "/DOutputDir=$root\dist\test" "$root\installer\OpsDeskNs.iss" | Out-Null
   Assert ($LASTEXITCODE -eq 0) 'the test installer builds'
   $quiet = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER'
-  $setup = Start-Process "$root\dist\test\OpsDeskNs-Setup-x64-v$version.exe" $quiet -Wait -PassThru
+  $setup = Start-Process "$root\dist\test\OpsDeskNs-Setup-x64.exe" $quiet -Wait -PassThru
   Assert ($setup.ExitCode -eq 0) 'installs silently without administrator rights'
   try {
     $entry = Get-ItemProperty $key
     Assert ($entry.DisplayName -eq "$title $version" -and $entry.Publisher -eq 'OpsDesk' -and $entry.InstallLocation -eq "$folder\") "listed in Installed apps as '$($entry.DisplayName)' by $($entry.Publisher)"
     Assert (Test-Path $shortcut) 'has a Start menu shortcut'
-    $again = Start-Process "$root\dist\test\OpsDeskNs-Setup-x64-v$version.exe" $quiet -Wait -PassThru
+    $again = Start-Process "$root\dist\test\OpsDeskNs-Setup-x64.exe" $quiet -Wait -PassThru
     Assert ($again.ExitCode -eq 0) 'installs over an existing copy'
     & "$root\app\test-ui.ps1" -Exe "$folder\OpsDeskNs.exe" | Select-Object -Last 2; Assert ($LASTEXITCODE -eq 0) 'the installed app works'
     & "$root\app\test-mcp.ps1" -Exe "$folder\opsdesk-ns-mcp.exe" | Select-Object -Last 1; Assert ($LASTEXITCODE -eq 0) 'the installed MCP server works'

@@ -66,6 +66,7 @@ try {
   Step 'onboarding: a Global API Key asks for the email' {
     Set-Text 'KeyBox' ('0' * 37); $null = Get-Id 'EmailBox'; Press (Get-Id 'ConnectButton'); Wait-Text '*login email is needed too*'
   }
+  Step 'version and update button are on the first page' { $null = Wait-Until { $n = (Find-By $A::AutomationIdProperty 'UpdateButton').Current.Name; $n -match '^(Version \d+\.\d+\.\d+|Update to \d)' } 'the update button' }
   Step 'sample account opens' { Press (Get-Like 'Just looking*'); Wait-Text 'Active, 6 records'; if ((Get-Named 'Sample data').Current.Name -ne 'Sample data') { throw 'Not the sample account' } }
   Step 'delete, then undo' {
     Press-InRow 'A record, ftp.example.com*' 'Delete'; Confirm-Dialog; Wait-Text 'Deleted A ftp.example.com.'; Wait-Gone 'A record, ftp.example.com*'
