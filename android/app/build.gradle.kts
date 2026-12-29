@@ -20,6 +20,7 @@ android {
         versionCode = build + 1
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         buildConfigField("boolean", "PRETEND_ACCOUNTS", "false")
+        manifestPlaceholders["label"] = "OpsDesk NS"
     }
 
     // Without the key, a release can be built but not installed.
@@ -44,6 +45,7 @@ android {
         create("trial") {
             initWith(getByName("release"))
             applicationIdSuffix = ".test"
+            manifestPlaceholders["label"] = "OpsDesk NS Test"
             signingConfig = signingConfigs.getByName("debug")
             buildConfigField("boolean", "PRETEND_ACCOUNTS", "true")
         }
