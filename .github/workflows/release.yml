@@ -1,4 +1,4 @@
-# Every push to main builds and tests the app, then publishes a release with the EXE installer and the Microsoft
+# Every push to main builds and tests the app. Once the owner approves it, that becomes a release with the EXE installer and the Microsoft
 # Store package. Pushes to other branches are only built and tested. The Store version only changes when someone submits a package. [skip ci] in a commit message skips this.
 name: Release
 
@@ -77,6 +77,7 @@ jobs:
   publish:
     needs: build
     if: github.ref == 'refs/heads/main'
+    environment: release # waits until the owner clicks Approve on GitHub
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
