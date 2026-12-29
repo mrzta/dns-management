@@ -1,4 +1,4 @@
-use dnscore::{Client, Kind};
+use dnscore::{Client, Kind, protect::{open, open_line, seal}};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -16,6 +16,11 @@ fn setup() -> (Client, Dir) {
     static N: AtomicU32 = AtomicU32::new(0);
     let dir = std::env::temp_dir().join(format!("dnscore-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
     (Client::sample(&dir), Dir(dir))
+}
+
+/// Everything in the history file, decrypted.
+fn saved_history(dir: &std::path::Path) -> String {
+    std::fs::read_to_string(dir.join("history.dat")).unwrap().lines().filter_map(open_line).collect::<Vec<_>>().join("\n")
 }
 
 fn records(client: &Client) -> Vec<Value> {
@@ -274,7 +279,7 @@ fn any_listed_operation_can_run_and_nothing_else() {
     let entry = &client.history()[0];
     assert_eq!((&entry["action"], &entry["state"], &entry["before"]["previous"]["status"]), (&json!("request"), &json!("done"), &json!("disabled")));
     assert!(client.undo(entry["id"].as_str().unwrap()).is_err());
-    assert!(!std::fs::read_to_string(dir.0.join("history.jsonl")).unwrap().contains("sup3r-s3cret"));
+    assert!(!saved_history(&dir.0).contains("sup3r-s3cret"));
 }
 
 #[test]
@@ -348,10 +353,10 @@ fn restore_is_all_or_nothing_and_can_be_undone() {
     let changed = essence(&client);
 
     // A copy that asks for something Cloudflare refuses must leave everything as it was.
-    let file = dir.0.join("copies").join(ZONE).join("5.json");
-    let mut broken: Value = serde_json::from_str(&std::fs::read_to_string(file.with_file_name(format!("{copy}.json"))).unwrap()).unwrap();
+    let file = dir.0.join("copies").join(ZONE).join("5.dat");
+    let mut broken: Value = serde_json::from_slice(&open(&std::fs::read(file.with_file_name(format!("{copy}.dat"))).unwrap()).unwrap()).unwrap();
     broken["records"].as_array_mut().unwrap().push(json!({"id": "x", "type": "A", "name": "www.example.com", "content": "192.0.2.1"}));
-    std::fs::write(&file, broken.to_string()).unwrap();
+    std::fs::write(&file, seal(broken.to_string().as_bytes()).unwrap()).unwrap();
     let diff = client.compare(ZONE, "5").unwrap();
     assert!(client.restore(ZONE, "5", diff["fingerprint"].as_str().unwrap()).is_err());
     assert_eq!(essence(&client), changed);
@@ -368,7 +373,7 @@ fn records_managed_by_cloudflare_are_never_written() {
     let (client, dir) = setup();
     let now = records(&client);
     let locked = |mut r: Value| { r["meta"] = json!({"read_only": true}); r };
-    let copy = |id: &str, records: Vec<Value>| std::fs::write(dir.0.join("copies").join(ZONE).join(format!("{id}.json")), json!({"time": 1, "records": records}).to_string()).unwrap();
+    let copy = |id: &str, records: Vec<Value>| std::fs::write(dir.0.join("copies").join(ZONE).join(format!("{id}.dat")), seal(json!({"time": 1, "records": records}).to_string().as_bytes()).unwrap()).unwrap();
     // Managed then, unlocked now: the same record, so nothing to do.
     copy("1", now.iter().cloned().map(locked).collect());
     let same = client.compare(ZONE, "1").unwrap();
@@ -413,7 +418,7 @@ fn a_damaged_history_file_loses_only_the_damaged_part() {
     let (client, dir) = setup();
     let create = |name: &str| id_of(&client.create_record(ZONE, &json!({"type": "A", "name": name, "content": "192.0.2.1"})).unwrap());
     let first = create("one");
-    let file = dir.0.join("history.jsonl");
+    let file = dir.0.join("history.dat");
     let mut bytes = std::fs::read(&file).unwrap();
     bytes.extend(b"{\"id\":\"cut-short\",\"zone_id\":\"\xff");
     std::fs::write(&file, bytes).unwrap();
@@ -427,10 +432,10 @@ fn a_damaged_history_file_loses_only_the_damaged_part() {
 fn a_change_whose_reply_was_lost_can_still_be_undone() {
     let (client, dir) = setup();
     let original = essence(&client);
-    let file = dir.0.join("history.jsonl");
+    let file = dir.0.join("history.dat");
     let forget_reply = || {
         let text = std::fs::read_to_string(&file).unwrap();
-        let kept: Vec<_> = text.lines().filter(|l| !l.contains("\"state\"")).collect();
+        let kept: Vec<_> = text.lines().filter(|l| open_line(l).is_some_and(|l| !l.contains("\"state\""))).collect();
         std::fs::write(&file, kept.join("\n")).unwrap();
     };
     let txt = id_of(&client.create_record(ZONE, &json!({"type": "TXT", "name": "t", "content": "hello"})).unwrap());
@@ -468,4 +473,178 @@ fn nothing_can_be_bought() {
     }
     assert_eq!(client.request("POST", "/zones/{zone_id}/subscription", &zone, &Value::Null, &json!({})).unwrap_err().kind, Kind::Invalid);
     assert!(client.history().is_empty());
+}
+
+#[test]
+fn nothing_readable_is_left_on_disk_and_old_files_are_converted() {
+    let (client, dir) = setup();
+    client.overview().unwrap();
+    records(&client);
+    client.create_record(ZONE, &json!({"type": "TXT", "name": "t", "content": "very-recognisable"})).unwrap();
+    let files = |dir: &std::path::Path| {
+        fn walk(dir: &std::path::Path, out: &mut Vec<PathBuf>) {
+            for f in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                if f.path().is_dir() { walk(&f.path(), out) } else { out.push(f.path()) }
+            }
+        }
+        let mut out = Vec::new();
+        walk(dir, &mut out);
+        out
+    };
+    assert!(files(&dir.0).len() >= 3);
+    for file in files(&dir.0) {
+        let bytes = std::fs::read(&file).unwrap();
+        for word in ["example.com", "192.0.2.10", "very-recognisable"] {
+            assert!(!bytes.windows(word.len()).any(|w| w == word.as_bytes()), "{word} is readable in {}", file.display());
+        }
+    }
+
+    // Files from version 1.3 and earlier are read, encrypted, and then removed.
+    let (_, old) = setup();
+    let copies = old.0.join("copies").join(ZONE);
+    std::fs::create_dir_all(&copies).unwrap();
+    std::fs::write(copies.join("1000.json"), json!({"time": 1000, "records": [], "dnssec": null}).to_string()).unwrap();
+    std::fs::write(old.0.join("history.jsonl"), "{\"id\":\"1-1\",\"time\":1,\"zone_id\":\"z\",\"zone\":\"example.com\",\"action\":\"create\",\"before\":null}\n{\"id\":\"1-1\",\"state\":\"done\"}\n").unwrap();
+    let client = Client::sample(&old.0);
+    assert_eq!((client.history().len(), &client.history()[0]["state"], &client.snapshots(ZONE).unwrap()[0]["id"]), (1, &json!("done"), &json!("1000")));
+    assert!(files(&old.0).iter().all(|f| f.extension().unwrap() == "dat"), "{:?}", files(&old.0));
+}
+
+#[test]
+fn altered_copies_are_rejected() {
+    let (client, dir) = setup();
+    records(&client);
+    let id = client.snapshots(ZONE).unwrap()[0]["id"].as_str().unwrap().to_string();
+    let file = dir.0.join("copies").join(ZONE).join(format!("{id}.dat"));
+    let mut bytes = std::fs::read(&file).unwrap();
+    let middle = bytes.len() / 2;
+    bytes[middle] ^= 1;
+    std::fs::write(&file, bytes).unwrap();
+    assert_eq!(client.compare(ZONE, &id).unwrap_err().kind, Kind::NotFound);
+}
+
+/// Changes a record the way the Cloudflare website would, without this app's history.
+fn change_elsewhere(client: &Client, change: impl FnOnce(&Client)) {
+    client.without_history(change);
+}
+
+#[test]
+fn changes_made_elsewhere_are_noticed_and_own_changes_are_not() {
+    let (client, _dir) = setup();
+    let outside = |client: &Client| client.zone(ZONE).unwrap()["outside"].as_array().unwrap().clone();
+    assert!(outside(&client).is_empty(), "nothing to compare with the first time");
+    // Everything this app does itself stays quiet, including several changes before looking again.
+    let ftp = find(&client, "ftp.example.com", "A");
+    let edit = client.update_record(ZONE, ftp["id"].as_str().unwrap(), &json!({"content": "192.0.2.50"}), None).unwrap();
+    client.create_record(ZONE, &json!({"type": "A", "name": "mine", "content": "192.0.2.1"})).unwrap();
+    client.undo(&id_of(&edit)).unwrap();
+    client.delete_record(ZONE, find(&client, "mine.example.com", "A")["id"].as_str().unwrap(), None).unwrap();
+    assert!(outside(&client).is_empty(), "{:?}", outside(&client));
+
+    change_elsewhere(&client, |c| {
+        c.create_record(ZONE, &json!({"type": "A", "name": "sneaky", "content": "203.0.113.66"})).unwrap();
+        c.update_record(ZONE, find(c, "example.com", "MX")["id"].as_str().unwrap(), &json!({"content": "evil.example"}), None).unwrap();
+        c.create_record(ZONE, &json!({"type": "TXT", "name": "_acme-challenge", "content": "routine"})).unwrap();
+    });
+    let found = outside(&client);
+    assert_eq!((found.len(), &found[0]["before"]["count"]), (1, &json!(2)));
+    assert_eq!(found[0]["before"]["change"][0]["changes"][0]["to"], "evil.example");
+    assert_eq!(outside(&client).len(), 1, "looking again doesn't report it twice");
+    client.mark_seen(ZONE);
+    assert!(outside(&client).is_empty());
+    assert!(client.history().iter().any(|e| e["action"] == "outside"), "it stays in the history");
+}
+
+#[test]
+fn several_changes_happen_together_and_undo_together() {
+    let (client, _dir) = setup();
+    let original = essence(&client);
+    let id = |name: &str, kind: &str| find(&client, name, kind)["id"].clone();
+    let request = json!({
+        "delete": [id("example.com", "CAA")],
+        "change": [{"id": id("ftp.example.com", "A"), "changes": {"proxied": true, "ttl": 1}}, {"id": id("example.com", "MX"), "changes": {"proxied": true}}],
+        "add": [{"type": "A", "name": "new", "content": "192.0.2.7"}, {"type": "A", "name": "ftp", "content": "192.0.2.10", "proxied": false}, {"type": "A", "name": "www", "content": "192.0.2.8"}],
+    });
+    let preview = client.preview_batch(ZONE, &request).unwrap();
+    let count = |name: &str| preview[name].as_array().unwrap().len();
+    assert_eq!((count("remove"), count("change"), count("add"), count("skipped")), (1, 1, 1, 3), "{}", preview["skipped"]);
+    assert_eq!(essence(&client), original, "a preview changes nothing");
+
+    let stale = preview["fingerprint"].as_str().unwrap().to_string();
+    let other = client.create_record(ZONE, &json!({"type": "TXT", "name": "other", "content": "x"})).unwrap();
+    assert_eq!(client.apply_batch(ZONE, "Test", &request, &stale).unwrap_err().kind, Kind::Conflict);
+    client.undo(&id_of(&other)).unwrap();
+
+    let preview = client.preview_batch(ZONE, &request).unwrap();
+    let done = client.apply_batch(ZONE, "Test", &request, preview["fingerprint"].as_str().unwrap()).unwrap();
+    assert_eq!(client.history()[0]["before"]["title"], "Test");
+    // An unrelated change afterwards doesn't get in the way of undoing.
+    let later = client.create_record(ZONE, &json!({"type": "TXT", "name": "later", "content": "x"})).unwrap();
+    client.undo(&id_of(&done)).unwrap();
+    client.undo(&id_of(&later)).unwrap();
+    assert_eq!(essence(&client), original);
+    assert!(client.zone(ZONE).unwrap()["outside"].as_array().unwrap().is_empty(), "own changes never raise an alert");
+}
+
+#[test]
+fn records_can_be_copied_to_another_domain() {
+    let (client, _dir) = setup();
+    const NET: &str = "00000000000000000000000000000003";
+    let ids: Vec<_> = records(&client).iter().filter(|r| r["type"] != "A").map(|r| r["id"].clone()).collect();
+    let request = client.copy_records(ZONE, &json!(ids), NET, true).unwrap();
+    let preview = client.preview_batch(NET, &request).unwrap();
+    client.apply_batch(NET, "Copied", &request, preview["fingerprint"].as_str().unwrap()).unwrap();
+    let copied = client.zone(NET).unwrap()["records"].as_array().unwrap().clone();
+    let value = |kind: &str| copied.iter().find(|r| r["type"] == kind).map(|r| (r["name"].as_str().unwrap().to_string(), r["content"].as_str().unwrap().to_string())).unwrap();
+    assert_eq!(value("CNAME"), ("www.example.net".into(), "example.net".into()));
+    assert_eq!(value("MX"), ("example.net".into(), "mail.example.net".into()));
+    assert_eq!(value("CAA").0, "example.net");
+    assert_eq!(client.copy_records(ZONE, &json!(ids), NET, false).unwrap()["add"].as_array().unwrap().iter().find(|r| r["type"] == "MX").unwrap()["content"], "mail.example.com");
+    assert_eq!(records(&client).len(), 6, "the original domain is unchanged");
+}
+
+#[test]
+fn email_setups_replace_what_they_must_and_keep_the_rest() {
+    let (client, _dir) = setup();
+    let original = essence(&client);
+    let run = |provider: &str, values: Value| {
+        let setup = client.email_setup(ZONE, provider, &values)?;
+        let preview = client.preview_batch(ZONE, &setup["request"])?;
+        client.apply_batch(ZONE, setup["title"].as_str().unwrap(), &setup["request"], preview["fingerprint"].as_str().unwrap()).map(|done| (setup, done))
+    };
+    let texts = |client: &Client, name: &str| records(client).iter().filter(|r| r["name"] == name && r["type"] == "TXT").map(|r| r["content"].as_str().unwrap().replace('"', "")).collect::<Vec<_>>();
+    let mail = |client: &Client| records(client).iter().filter(|r| r["type"] == "MX").map(|r| (r["content"].as_str().unwrap().to_string(), r["priority"].as_u64().unwrap())).collect::<Vec<_>>();
+
+    // Google: one mail server, and the existing SPF record is extended instead of doubled.
+    let (setup, google) = run("google", json!({"dkim": "\"v=DKIM1; k=rsa; p=abc\"", "verification": "google-site-verification=xyz"})).unwrap();
+    assert!(setup["notes"][0].as_str().unwrap().contains("instead of mail.example.com"));
+    assert_eq!(mail(&client), [("smtp.google.com".into(), 1)]);
+    let mut root = texts(&client, "example.com");
+    root.sort();
+    assert_eq!(root, ["google-site-verification=xyz", "v=spf1 mx include:_spf.google.com -all"]);
+    assert_eq!(texts(&client, "_dmarc.example.com"), ["v=DMARC1; p=none"]);
+    assert_eq!(texts(&client, "google._domainkey.example.com"), ["v=DKIM1; k=rsa; p=abc"]);
+    let again = client.email_setup(ZONE, "google", &json!({"dkim": "v=DKIM1; k=rsa; p=abc"})).unwrap();
+    assert_eq!(client.preview_batch(ZONE, &again["request"]).unwrap()["add"], json!([]), "running it twice changes nothing");
+    client.undo(&id_of(&google)).unwrap();
+    assert_eq!(essence(&client), original);
+
+    // Microsoft: its own address per domain, and mail names are never proxied.
+    let values = json!({"mx": "example-com.o-v1.mx.microsoft.", "dkim1": "selector1-example-com._domainkey.contoso.a-v1.dkim.mail.microsoft", "dkim2": "selector2-example-com._domainkey.contoso.a-v1.dkim.mail.microsoft"});
+    run("microsoft", values).unwrap();
+    assert_eq!(mail(&client), [("example-com.o-v1.mx.microsoft".into(), 0)]);
+    for name in ["autodiscover.example.com", "selector1._domainkey.example.com", "selector2._domainkey.example.com"] {
+        assert_eq!(find(&client, name, "CNAME")["proxied"], false, "{name}");
+    }
+
+    for (provider, values, expected) in [
+        ("microsoft", json!({}), "admin center"), ("microsoft", json!({"mx": "evil.example"}), "admin center"),
+        ("microsoft", json!({"mx": "x.mail.protection.outlook.com", "dkim1": "x.onmicrosoft.com"}), "both DKIM"),
+        ("google", json!({"dkim": "hello"}), "DKIM key"), ("google", json!({"verification": "MS=1"}), "starts with"), ("other", json!({}), "Unknown"),
+    ] {
+        let error = client.email_setup(ZONE, provider, &values).unwrap_err();
+        assert!(error.kind == Kind::Invalid && error.message.contains(expected), "{provider} {values}: {}", error.message);
+    }
+    client.create_record(ZONE, &json!({"type": "TXT", "name": "@", "content": "v=spf1 -all"})).unwrap();
+    assert!(client.email_setup(ZONE, "google", &json!({})).unwrap_err().message.contains("more than one SPF"));
 }

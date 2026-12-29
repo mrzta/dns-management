@@ -2,11 +2,11 @@ use crate::history::History;
 use crate::http::{Https, Offline, Request, Transport};
 use crate::sample::SampleAccount;
 use crate::snapshots::Snapshots;
-use crate::{analysis, catalog, records};
+use crate::{analysis, catalog, records, setups};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,7 +65,7 @@ const SETTINGS: [&str; 22] = [
 ];
 
 pub struct Client {
-    transport: Box<dyn Transport>,
+    transport: Arc<dyn Transport>,
     history: History,
     snapshots: Snapshots,
     offline: bool,
@@ -88,14 +88,14 @@ impl Client {
             return Err(invalid("This is a Global API Key, so your Cloudflare login email is needed too."));
         }
         let transport = Https::new(key, email.filter(|_| global_key));
-        Ok(Self::with(Box::new(transport), global_key, data_dir))
+        Ok(Self::with(Arc::new(transport), global_key, data_dir))
     }
 
     pub fn sample(data_dir: &Path) -> Self {
-        Self::with(Box::new(SampleAccount::new()), false, data_dir)
+        Self::with(Arc::new(SampleAccount::new()), false, data_dir)
     }
 
-    fn with(transport: Box<dyn Transport>, global_key: bool, data_dir: &Path) -> Self {
+    fn with(transport: Arc<dyn Transport>, global_key: bool, data_dir: &Path) -> Self {
         Self {
             transport,
             history: History::new(data_dir),
@@ -108,7 +108,16 @@ impl Client {
 
     /// Shows the last local copies, view only.
     pub fn offline(data_dir: &Path) -> Self {
-        Self { offline: true, ..Self::with(Box::new(Offline), false, data_dir) }
+        Self { offline: true, ..Self::with(Arc::new(Offline), false, data_dir) }
+    }
+
+    /// For tests: runs changes as if they were made somewhere else.
+    #[doc(hidden)]
+    pub fn without_history(&self, work: impl FnOnce(&Client)) {
+        let elsewhere = std::env::temp_dir().join(format!("dnscore-elsewhere-{}-{:p}", std::process::id(), self));
+        let other = Client { transport: self.transport.clone(), history: History::new(&elsewhere), snapshots: Snapshots::new(&elsewhere), offline: false, global_key: false, zone_names: Mutex::default() };
+        work(&other);
+        let _ = std::fs::remove_dir_all(&elsewhere);
     }
 
     // ---- HTTP -----------------------------------------------------------
@@ -232,8 +241,9 @@ impl Client {
         });
         let dnssec = dnssec.unwrap_or(Value::Null);
         let issues = analysis::issues(&zone, &records);
+        self.note_outside_changes(id, &zone, &records);
         let saved = self.snapshots.save(id, &zone, &records, &dnssec);
-        Ok(json!({"zone": zone, "records": records, "dnssec": dnssec, "issues": issues, "local_copy": saved}))
+        Ok(json!({"zone": zone, "records": records, "dnssec": dnssec, "issues": issues, "local_copy": saved, "outside": self.outside_changes(id)}))
     }
 
     fn settings(&self, zone_id: &str) -> Result<Value> {
@@ -255,6 +265,56 @@ impl Client {
             }
         }
         Ok(all.into())
+    }
+
+    /// Compares with the last local copy. Whatever this app didn't do itself goes into the history,
+    /// so the person finds out even if they weren't looking.
+    fn note_outside_changes(&self, zone_id: &str, zone: &Value, records: &[Value]) {
+        let Some(last) = self.snapshots.latest(zone_id) else { return };
+        let known = last["records"].as_array().cloned().unwrap_or_default();
+        let mut found = records::plan(&known, records);
+        // Certificate tools add and remove these all the time.
+        let routine = |r: &Value| r["type"] == "TXT" && r["name"].as_str().is_some_and(|n| n.starts_with("_acme-challenge."));
+        found.remove.retain(|r| !routine(r));
+        found.add.retain(|r| !routine(r));
+        found.change.retain(|(_, r)| !routine(r));
+        if found.total() == 0 {
+            return;
+        }
+        let since = last["time"].as_u64().unwrap_or_default();
+        let ours: Vec<Value> = self.history.list().into_iter()
+            .take_while(|e| e["time"].as_u64().unwrap_or_default() >= since)
+            .filter(|e| e["zone_id"] == zone_id && e["state"] != "failed" && e["action"] != "outside").collect();
+        if ours.iter().any(|e| e["action"] == "request") {
+            return; // the advanced page can change any record, without saying which
+        }
+        let result = |e: &Value| if e["after"].is_null() { e["intended"].clone() } else { e["after"].clone() };
+        let batches: Vec<_> = ours.iter().filter(|e| matches!(e["action"].as_str(), Some("batch" | "restore"))).map(|e| records::Plan::read(&e["before"])).collect();
+        let made = |r: &Value| ours.iter().any(|e| records::same(&result(e), r)) || batches.iter().any(|b| b.add.iter().chain(b.change.iter().map(|(_, to)| to)).any(|x| records::same(x, r)));
+        let removed = |r: &Value| ours.iter().any(|e| records::same(&e["before"], r)) || batches.iter().any(|b| b.remove.iter().chain(b.change.iter().map(|(from, _)| from)).any(|x| records::same(x, r)));
+        found.add.retain(|r| !made(r));
+        found.change.retain(|(_, to)| !made(to));
+        found.remove.retain(|r| !removed(r));
+        if found.total() == 0 {
+            return;
+        }
+        let mut details = found.describe();
+        details["since"] = json!(since);
+        details["count"] = json!(found.total());
+        if let Ok(entry) = self.history.begin(zone_id, zone["name"].as_str().unwrap_or_default(), "outside", &details, &Value::Null) {
+            self.history.finish(&entry, json!({"state": "done"}));
+        }
+    }
+
+    /// Changes made outside this app that the person hasn't confirmed seeing.
+    fn outside_changes(&self, zone_id: &str) -> Vec<Value> {
+        self.history.list().into_iter().filter(|e| e["action"] == "outside" && e["zone_id"] == zone_id && e["seen"].is_null()).collect()
+    }
+
+    pub fn mark_seen(&self, zone_id: &str) {
+        for entry in self.outside_changes(zone_id) {
+            self.history.finish(entry["id"].as_str().unwrap_or_default(), json!({"seen": true}));
+        }
     }
 
     /// Finds out which optional features the key can read.
@@ -312,8 +372,10 @@ impl Client {
     /// Shows what going back to a local copy would change.
     pub fn compare(&self, zone_id: &str, snapshot_id: &str) -> Result<Value> {
         let (plan, fingerprint) = self.plan(zone_id, snapshot_id)?;
-        let change: Vec<_> = plan.change.iter().map(|(from, to)| json!({"from": from, "to": to, "changes": records::differences(from, to)})).collect();
-        Ok(json!({"remove": plan.remove, "change": change, "add": plan.add, "skipped": plan.skipped, "fingerprint": fingerprint}))
+        let mut shown = plan.describe();
+        shown["skipped"] = json!(plan.skipped);
+        shown["fingerprint"] = json!(fingerprint);
+        Ok(shown)
     }
 
     fn zone_name(&self, id: &str) -> Result<String> {
@@ -428,13 +490,100 @@ impl Client {
         if now != fingerprint {
             return Err(Error::new(Kind::Conflict, "These records changed since you compared them. Compare again before restoring."));
         }
-        self.apply(zone_id, snapshot_id, &plan)
+        self.apply(zone_id, "Went back to an earlier copy", &plan)
+    }
+
+    /// Works out a set of changes: `{"delete": [ids], "change": [{"id", "changes"}], "add": [records]}`.
+    fn plan_batch(&self, zone_id: &str, request: &Value) -> Result<(records::Plan, Vec<Value>, String)> {
+        let zone = self.zone_with_copy(check_id(zone_id)?)?;
+        let current = zone["records"].as_array().cloned().unwrap_or_default();
+        let find = |id: &Value| current.iter().find(|r| r["id"] == *id).cloned().ok_or_else(|| Error::new(Kind::Conflict, "One of these records is no longer there. Refresh and try again."));
+        let list = |name: &str| request[name].as_array().cloned().unwrap_or_default();
+        let (mut plan, mut skipped) = (records::Plan::default(), Vec::new());
+        let mut skip = |record: &Value, reason: &str| skipped.push(json!({"record": record, "reason": reason}));
+        for id in list("delete") {
+            let record = find(&id)?;
+            if records::managed(&record) { skip(&record, "managed by Cloudflare") } else { plan.remove.push(record) }
+        }
+        for item in list("change") {
+            let before = find(&item["id"])?;
+            if records::managed(&before) {
+                skip(&before, "managed by Cloudflare");
+                continue;
+            }
+            match self.prepare_update(zone_id, &before, &item["changes"]) {
+                Ok((after, _)) => plan.change.push((before, after)),
+                Err(e) if e.kind == Kind::Invalid => skip(&before, &e.message),
+                Err(e) => return Err(e),
+            }
+        }
+        for record in list("add") {
+            let record = self.prepare_record(zone_id, &record)?;
+            let stays = current.iter().filter(|r| !plan.remove.iter().any(|x| x["id"] == r["id"]));
+            if stays.clone().any(|r| records::same(r, &record)) || plan.add.iter().any(|r| records::same(r, &record)) {
+                skip(&record, "already there");
+            } else if stays.clone().any(|r| r["name"] == record["name"] && (r["type"] == "CNAME" || record["type"] == "CNAME")) {
+                skip(&record, "a CNAME can't share its name with another record");
+            } else {
+                plan.add.push(record);
+            }
+        }
+        Ok((plan, skipped, records::fingerprint(&current)))
+    }
+
+    /// Shows what a set of changes would do, without doing it.
+    pub fn preview_batch(&self, zone_id: &str, request: &Value) -> Result<Value> {
+        let (plan, skipped, fingerprint) = self.plan_batch(zone_id, request)?;
+        let mut shown = plan.describe();
+        shown["skipped"] = json!(skipped);
+        shown["fingerprint"] = json!(fingerprint);
+        Ok(shown)
+    }
+
+    /// Makes a set of changes at once, but only if the records are still the ones that were reviewed.
+    pub fn apply_batch(&self, zone_id: &str, title: &str, request: &Value, fingerprint: &str) -> Result<Value> {
+        let (plan, _, now) = self.plan_batch(zone_id, request)?;
+        if now != fingerprint {
+            return Err(Error::new(Kind::Conflict, "These records changed since you reviewed this. Look at the changes again."));
+        }
+        self.apply(zone_id, title, &plan)
+    }
+
+    /// Records to add to another domain, with names moved over to it.
+    pub fn copy_records(&self, zone_id: &str, ids: &Value, target_id: &str, rewrite: bool) -> Result<Value> {
+        let zone = self.zone(check_id(zone_id)?)?;
+        let (from, to) = (self.zone_name(zone_id)?, self.zone_name(check_id(target_id)?)?);
+        let moved = |name: &str| match name.strip_suffix(from.as_str()) {
+            Some("") => Some(to.clone()),
+            Some(start) if start.ends_with('.') => Some(format!("{start}{to}")),
+            _ => None,
+        };
+        let add: Vec<_> = zone["records"].as_array().into_iter().flatten()
+            .filter(|r| ids.as_array().is_some_and(|ids| ids.contains(&r["id"])) && !records::managed(r))
+            .map(|r| {
+                let mut record = records::writable(r);
+                if let Some(name) = moved(r["name"].as_str().unwrap_or_default()) {
+                    record["name"] = json!(name);
+                }
+                // Values such as mail.old.example, when the person wants them moved too.
+                if rewrite && matches!(r["type"].as_str(), Some("CNAME" | "MX" | "NS")) && let Some(content) = moved(record["content"].as_str().unwrap_or_default()) {
+                    record["content"] = json!(content);
+                }
+                record
+            }).collect();
+        Ok(json!({"add": add}))
+    }
+
+    /// The changes a ready-made email setup needs, to review with `preview_batch`.
+    pub fn email_setup(&self, zone_id: &str, provider: &str, values: &Value) -> Result<Value> {
+        let zone = self.zone(check_id(zone_id)?)?;
+        setups::email(provider, &self.zone_name(zone_id)?, zone["records"].as_array().map_or(&[], Vec::as_slice), values).map_err(invalid)
     }
 
     /// Sends the whole plan at once. Cloudflare applies all of it or none of it.
-    fn apply(&self, zone_id: &str, snapshot_id: &str, plan: &records::Plan) -> Result<Value> {
+    fn apply(&self, zone_id: &str, title: &str, plan: &records::Plan) -> Result<Value> {
         if plan.total() == 0 {
-            return Err(invalid("Your records already match that copy."));
+            return Err(invalid("There's nothing to change."));
         }
         let deletes: Vec<_> = plan.remove.iter().map(|r| json!({"id": r["id"]})).collect();
         let puts: Vec<_> = plan.change.iter().map(|(from, to)| {
@@ -443,9 +592,23 @@ impl Client {
             record
         }).collect();
         let posts: Vec<_> = plan.add.iter().map(records::writable).collect();
-        let before = json!({"snapshot": self.snapshots.latest_id(zone_id), "target": snapshot_id, "count": plan.total()});
-        self.change(zone_id, "restore", &before, &Value::Null, "POST", &format!("zones/{zone_id}/dns_records/batch"),
+        let mut before = plan.describe();
+        before["title"] = json!(title);
+        before["count"] = json!(plan.total());
+        self.change(zone_id, "batch", &before, &Value::Null, "POST", &format!("zones/{zone_id}/dns_records/batch"),
             Some(&json!({"deletes": deletes, "puts": puts, "posts": posts})))
+    }
+
+    /// Turns a set of changes around, looking up the records as they are now.
+    fn reverse(&self, zone_id: &str, done: &records::Plan) -> Result<records::Plan> {
+        let mut plan = records::Plan { add: done.remove.clone(), ..Default::default() };
+        for record in &done.add {
+            plan.remove.push(self.live(zone_id, &without_id(record))?);
+        }
+        for (from, to) in &done.change {
+            plan.change.push((self.live(zone_id, to)?, from.clone()));
+        }
+        Ok(plan)
     }
 
     /// Finds the record a change left behind, even if undo or restore gave it a new id.
@@ -489,14 +652,11 @@ impl Client {
                 let record = records::writable(before);
                 self.change(zone_id, "create", &Value::Null, &record, "POST", &base, Some(&record))
             }
-            Some("restore") => {
-                let id = |name: &str| before[name].as_str().unwrap_or_default().to_string();
-                if self.plan(zone_id, &id("target"))?.0.total() > 0 {
-                    return Err(newer());
-                }
-                let (plan, _) = self.plan(zone_id, &id("snapshot"))?;
-                self.apply(zone_id, &id("snapshot"), &plan)
+            Some("batch") => {
+                let plan = self.reverse(zone_id, &records::Plan::read(before))?;
+                self.apply(zone_id, &format!("Undid: {}", before["title"].as_str().unwrap_or("several changes")), &plan)
             }
+            Some("restore") => Err(invalid("This was made by an older version. Use the Restore tab to go back instead.")),
             Some("dnssec") => {
                 if dnssec_on(&self.get(&format!("zones/{zone_id}/dnssec"))?) != dnssec_on(after) {
                     return Err(newer());
@@ -597,6 +757,13 @@ impl Client {
 /// Global API Keys need an email as well; scoped tokens don't.
 pub fn is_global_key(key: &str) -> bool {
     key.starts_with("cfk_") || (key.len() == 37 && key.chars().all(|c| c.is_ascii_hexdigit()))
+}
+
+/// A record that was only just added has no id in the plan, so match it by what it says.
+fn without_id(record: &Value) -> Value {
+    let mut record = record.clone();
+    record["id"] = Value::Null;
+    record
 }
 
 fn dnssec_on(dnssec: &Value) -> bool {

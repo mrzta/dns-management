@@ -42,6 +42,12 @@ fn dispatch(session: u64, input: &Value) -> Result<Value, Error> {
     if op == "catalog" {
         return serde_json::from_str(crate::catalog::JSON).map_err(|_| Error::new(Kind::Api, "The feature list is damaged. Reinstall the app."));
     }
+    if op == "copy_owners" {
+        // Which Cloudflare accounts a folder's copies belong to.
+        return Ok(crate::snapshots::Snapshots::new(Path::new(text("data_dir"))).overview().map_or(Value::Null, |o| {
+            o["zones"].as_array().into_iter().flatten().map(|z| z["account"]["id"].clone()).collect()
+        }));
+    }
     if op == "close" {
         sessions().open.remove(&session);
         return Ok(Value::Null);
@@ -61,6 +67,11 @@ fn dispatch(session: u64, input: &Value) -> Result<Value, Error> {
         "snapshots" => client.snapshots(zone).map(Value::from),
         "compare" => client.compare(zone, text("snapshot_id")),
         "restore" => client.restore(zone, text("snapshot_id"), text("fingerprint")),
+        "preview_batch" => client.preview_batch(zone, &input["request"]),
+        "apply_batch" => client.apply_batch(zone, text("title"), &input["request"], text("fingerprint")),
+        "copy_records" => client.copy_records(zone, &input["ids"], text("target_id"), input["rewrite"] == true),
+        "email_setup" => client.email_setup(zone, text("provider"), &input["values"]),
+        "mark_seen" => { client.mark_seen(zone); Ok(Value::Null) }
         "set_dnssec" => client.set_dnssec(zone, input["on"] == true),
         "set_setting" => client.set_setting(zone, text("name"), &input["value"]),
         "purge_cache" => client.purge_cache(zone),

@@ -6,8 +6,10 @@ mod ffi;
 mod history;
 mod http;
 pub mod mcp;
+pub mod protect;
 mod records;
 mod sample;
+mod setups;
 mod snapshots;
 
 pub use client::{Client, Error, Kind};

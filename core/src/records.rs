@@ -54,7 +54,14 @@ pub fn writable(record: &Value) -> Value {
 /// Whether two records are the same apart from id and dates.
 pub fn same(a: &Value, b: &Value) -> bool {
     let plain = |r: &Value| {
+        let kind = r["type"].as_str().unwrap_or_default().to_string();
         let mut r = writable(r);
+        // Cloudflare fills these in when they are left out.
+        for (field, default) in [("ttl", json!(1)), ("proxied", json!(false))] {
+            if r[field].is_null() && (field == "ttl" || can_proxy(&kind)) {
+                r[field] = default;
+            }
+        }
         // Cloudflare may add or split the quotes around TXT values.
         if r["type"] == "TXT" && let Some(text) = r["content"].as_str() {
             r["content"] = json!(text.replace("\" \"", "").replace('"', ""));
@@ -165,7 +172,7 @@ pub fn prepare(input: &Value, zone: &str) -> Result<Value, String> {
 }
 
 /// What it takes to turn the current records into an earlier set.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Plan {
     pub remove: Vec<Value>,
     pub change: Vec<(Value, Value)>,
@@ -178,9 +185,20 @@ impl Plan {
     pub fn total(&self) -> usize {
         self.remove.len() + self.change.len() + self.add.len()
     }
+
+    /// For showing to a person, with every difference spelled out.
+    pub fn describe(&self) -> Value {
+        let change: Vec<_> = self.change.iter().map(|(from, to)| json!({"from": from, "to": to, "changes": differences(from, to)})).collect();
+        json!({"remove": self.remove, "change": change, "add": self.add})
+    }
+
+    pub fn read(value: &Value) -> Self {
+        let list = |name: &str| value[name].as_array().cloned().unwrap_or_default();
+        Self { remove: list("remove"), change: list("change").into_iter().map(|c| (c["from"].clone(), c["to"].clone())).collect(), add: list("add"), skipped: Vec::new() }
+    }
 }
 
-fn managed(record: &Value) -> bool {
+pub fn managed(record: &Value) -> bool {
     record["meta"]["read_only"] == true || record["locked"] == true
 }
 
