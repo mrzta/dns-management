@@ -557,6 +557,15 @@ def looks():
 PARTS = {f.__name__: f for f in (records, health, pages, several, accounts, looks)}
 
 
+def crashes():
+    """What the phone wrote down about the app, or the whole phone, going wrong."""
+    log = adb("logcat", "-d", check=False).decode(errors="replace").splitlines()
+    PICTURES.mkdir(exist_ok=True)
+    (PICTURES / "logcat.txt").write_text("\n".join(log), encoding="utf8")
+    starts = [at for at, line in enumerate(log) if f"Process: {APP}" in line or f">>> {APP} <<<" in line or "OpsDeskNS" in line or f"ANR in {APP}" in line]
+    return [line for at in starts[:3] for line in log[at:at + 25]]
+
+
 def main():
     apk, *wanted = sys.argv[1:]
     adb("wait-for-device")
@@ -567,11 +576,15 @@ def main():
     for name in wanted or PARTS:
         print(name, flush=True)
         PARTS[name]()
-    log = adb("logcat", "-d", check=False).decode(errors="replace").splitlines()
-    starts = [at for at, line in enumerate(log) if f"Process: {APP}" in line or f">>> {APP} <<<" in line or "OpsDeskNS" in line or f"ANR in {APP}" in line]
-    if starts or problems:
-        raise SystemExit("FAILED:\n" + "\n".join([*problems, *(line for at in starts[:3] for line in log[at:at + 25])]))
+    found = crashes()
+    if found or problems:
+        raise SystemExit("FAILED:\n" + "\n".join([*problems, *found]))
     print("Everything works.")
 
 
-main()
+try:
+    main()
+except SystemExit as failure:
+    if failure.code:
+        print("\n".join(crashes()) or "The app didn't crash.", flush=True)
+    raise
