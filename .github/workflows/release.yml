@@ -73,9 +73,36 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  # Runs next to the build, on a copy of its own.
+  accessibility:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+      - name: Build the app and Microsoft's accessibility scanner
+        run: |
+          dotnet build tools/a11y -c Release -v quiet -nologo -p:RestoreLockedMode=true; if ($LASTEXITCODE) { exit 1 }
+          dotnet publish app -c Release -o dist/OpsDeskNs -v quiet -nologo; if ($LASTEXITCODE) { exit 1 }
+      - name: Use the app with a keyboard and as a screen reader does
+        run: ./app/test-accessibility.ps1 -Exe dist/OpsDeskNs/OpsDeskNs.exe -Shots shots
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screenshots
+          path: shots
+          retention-days: 7
+
   # Only this job may change the repository, and it runs none of the code that was just built.
   publish:
-    needs: build
+    needs: [build, accessibility]
     if: github.ref == 'refs/heads/main'
     environment: release # waits until the owner clicks Approve on GitHub
     runs-on: ubuntu-24.04

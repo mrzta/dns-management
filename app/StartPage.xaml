@@ -8,7 +8,7 @@
     </StackPanel>
     <ScrollViewer x:Name="Form">
       <StackPanel MaxWidth="460" Margin="24,72,24,24" Spacing="16">
-        <TextBlock x:Name="Heading" Text="Connect to Cloudflare" Style="{StaticResource TitleLargeTextBlockStyle}" TextWrapping="Wrap" />
+        <TextBlock x:Name="Heading" AutomationProperties.HeadingLevel="Level1" Text="Connect to Cloudflare" Style="{StaticResource TitleLargeTextBlockStyle}" TextWrapping="Wrap" />
         <TextBlock Text="Paste your key once. Your domains and everything your key can reach will load by themselves." Style="{StaticResource Quiet}" />
         <InfoBar x:Name="Problem" Severity="Error" IsClosable="False" />
         <PasswordBox x:Name="KeyBox" Header="Cloudflare key" PlaceholderText="Paste your API token here" PasswordChanged="KeyChanged" KeyDown="KeyPressed" />

@@ -11,6 +11,9 @@ public sealed class Zone(JsonNode json)
     public JsonNode Info { get; set; } = json;
     public List<JsonNode> Records { get; set; } = [];
     public List<JsonNode> Issues { get; set; } = [];
+    /// <summary>Changes made outside this app that nobody has confirmed yet.</summary>
+    public List<JsonNode> Outside { get; set; } = [];
+    public int OutsideCount => Outside.Sum(o => (int?)o["before"]?["count"] ?? 0);
     public JsonNode? Dnssec { get; set; }
     public bool Loaded { get; set; }
     public string? Error { get; set; }
@@ -92,8 +95,7 @@ public sealed class Session
     {
         try
         {
-            var overview = JsonNode.Parse(File.ReadAllText(Path.Combine(DataFolder, "copies", "overview.json")));
-            return KeyStore.IdFor(overview!["zones"]!.AsArray().Select(z => (string?)z!["account"]?["id"] ?? ""), key);
+            return Core.Call(0, "copy_owners", ("data_dir", DataFolder)) is JsonArray owners ? KeyStore.IdFor(owners.Select(o => (string?)o ?? ""), key) : null;
         }
         catch (Exception) { return null; }
     }
@@ -124,7 +126,16 @@ public sealed class Session
     public static async Task OpenOfflineAsync(Account account) =>
         Use(await OpenAsync(new Session { IsOffline = true }, ("mode", "offline"), ("data_dir", account.Folder)), account);
 
-    public static bool HasOfflineCopy(Account account) => File.Exists(Path.Combine(account.Folder, "copies", "overview.json"));
+    public static bool HasOfflineCopy(Account account) => File.Exists(Path.Combine(account.Folder, "copies", "overview.dat"));
+
+    /// <summary>Opens an account next to the current one, to look at it without switching. Close it afterwards.</summary>
+    public static async Task<Session> PeekAsync(Account account, bool live)
+    {
+        var session = live ? await ConnectAsync(KeyStore.Key(account), account.Email, account.Folder)
+            : await OpenAsync(new Session { IsOffline = true }, ("mode", "offline"), ("data_dir", account.Folder));
+        session.Account = account;
+        return session;
+    }
 
     /// <summary>What Cloudflare calls the account behind this key.</summary>
     private string CloudflareName
@@ -142,7 +153,7 @@ public sealed class Session
         var folder = Account?.Folder ?? DataFolder;
         var copies = Path.Combine(folder, "copies");
         if (Directory.Exists(copies)) Directory.Delete(copies, true);
-        File.Delete(Path.Combine(folder, "history.jsonl"));
+        File.Delete(Path.Combine(folder, "history.dat"));
     }
 
     private static async Task<Session> OpenAsync(Session session, params (string, JsonNode?)[] args)
@@ -170,30 +181,53 @@ public sealed class Session
 
     public async Task LoadAsync(Zone zone)
     {
-        try
-        {
-            var data = (await CallAsync("zone", ("zone_id", zone.Id)))!;
-            zone.Info = data["zone"]!;
-            zone.Records = [.. data["records"]!.AsArray().Select(r => r!)];
-            zone.Issues = [.. data["issues"]!.AsArray().Select(i => i!)];
-            zone.Dnssec = data["dnssec"];
-            zone.HasLocalCopy = (bool?)data["local_copy"] ?? true;
-            zone.Error = null;
-            zone.Loaded = true;
-        }
+        try { Fill(zone, (await CallAsync("zone", ("zone_id", zone.Id)))!); }
         catch (CoreException e) { zone.Error = e.Message; }
         ZoneLoaded?.Invoke(zone);
     }
 
-    public async Task LoadAllAsync()
+    private static void Fill(Zone zone, JsonNode data)
+    {
+        zone.Info = data["zone"]!;
+        zone.Records = [.. data["records"]!.AsArray().Select(r => r!)];
+        zone.Issues = [.. data["issues"]!.AsArray().Select(i => i!)];
+        zone.Outside = [.. (data["outside"] as JsonArray ?? []).Select(o => o!)];
+        zone.Dnssec = data["dnssec"];
+        zone.HasLocalCopy = (bool?)data["local_copy"] ?? true;
+        zone.Error = null;
+        zone.Loaded = true;
+    }
+
+    /// <summary>Looks for changes in the background. Stays silent, and leaves the screen alone, when there are none.</summary>
+    private async Task CheckAsync(Zone zone)
+    {
+        try
+        {
+            var data = (await CallAsync("zone", ("zone_id", zone.Id)))!;
+            var changed = !JsonNode.DeepEquals(data["records"], new JsonArray([.. zone.Records.Select(r => r.DeepClone())])) || !JsonNode.DeepEquals(data["dnssec"], zone.Dnssec) || (data["outside"] as JsonArray)?.Count != zone.Outside.Count;
+            if (!changed && zone.Error is null) return;
+            Fill(zone, data);
+        }
+        catch (CoreException) { return; } // tried again next time
+        ZoneLoaded?.Invoke(zone);
+    }
+
+    public Task CheckAllAsync() => ForEachAsync(zone => zone.Loaded ? CheckAsync(zone) : LoadAsync(zone));
+
+    private async Task ForEachAsync(Func<Zone, Task> work)
     {
         using var gate = new SemaphoreSlim(4);
         await Task.WhenAll(Zones.Take(LoadAtOnce).Select(async zone =>
         {
             await gate.WaitAsync();
-            try { if (!zone.Loaded) await LoadAsync(zone); }
+            try { await work(zone); }
             finally { gate.Release(); }
         }));
+    }
+
+    public async Task LoadAllAsync()
+    {
+        await ForEachAsync(zone => zone.Loaded ? Task.CompletedTask : LoadAsync(zone));
         foreach (var zone in Zones.Skip(LoadAtOnce))
         {
             await Task.Delay(1000);

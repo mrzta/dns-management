@@ -7,7 +7,8 @@ using Windows.System;
 namespace DnsManagement;
 
 /// <summary>What the start page should do: open an account, add another, or by default open the last one used.</summary>
-public sealed record StartRequest(Account? Account = null, bool Adding = false);
+/// <param name="ZoneName">The domain to show once the account is open.</param>
+public sealed record StartRequest(Account? Account = null, bool Adding = false, string? ZoneName = null);
 
 public sealed partial class StartPage : Page
 {
@@ -61,7 +62,7 @@ public sealed partial class StartPage : Page
         try
         {
             await open();
-            App.Window.ShowApp();
+            App.Window.ShowApp(zoneName: _request.ZoneName);
         }
         catch (CoreException e)
         {

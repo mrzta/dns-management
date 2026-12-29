@@ -10,7 +10,7 @@ fn with(answer: bool, test: impl Fn(&dyn Fn(&str, Value) -> (Value, bool), &Clie
     let client = Client::sample(&dir);
     let asked = RefCell::new(Vec::new());
     let approve = |question: &str| { asked.borrow_mut().push(question.to_string()); answer };
-    let server = Server { client: &client, approve: &approve };
+    let server = Server { client: &client, approve: &approve, account: None };
     test(&|tool, args| {
         let reply = server.handle(&json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}})).unwrap();
         let text = reply["result"]["content"][0]["text"].as_str().unwrap();
@@ -154,7 +154,7 @@ fn dangerous_things_are_not_offered() {
 fn speaks_the_protocol() {
     let dir = std::env::temp_dir().join(format!("dnscore-mcp-protocol-{}", std::process::id()));
     let client = Client::sample(&dir);
-    let server = Server { client: &client, approve: &|_| false };
+    let server = Server { client: &client, approve: &|_| false, account: None };
     let input = concat!(
         r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}"#, "\n",
         r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#, "\n", "not json\n",
@@ -191,4 +191,15 @@ fn several_accounts_must_be_named() {
     for error in [choose(&two, None), choose(&two, Some("Other"))] {
         assert!(error.unwrap_err().contains("\"Home\", \"Client A\""));
     }
+}
+
+#[test]
+fn the_question_names_the_account() {
+    let dir = std::env::temp_dir().join(format!("dnscore-mcp-account-{}", std::process::id()));
+    let (client, asked) = (Client::sample(&dir), RefCell::new(String::new()));
+    let approve = |question: &str| { *asked.borrow_mut() = question.into(); false };
+    let server = Server { client: &client, approve: &approve, account: Some("Client A".into()) };
+    server.handle(&json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "add_record", "arguments": {"domain": "example.com", "type": "A", "name": "x", "content": "192.0.2.1"}}}));
+    assert!(asked.borrow().starts_with("Account: Client A\n"), "{}", asked.borrow());
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -3,43 +3,7 @@
 #   pwsh app/test-ui.ps1 -Package Publisher.Name   (an installed Store package)
 param([string]$Exe = "$PSScriptRoot\bin\x64\Release\net11.0-windows10.0.26100.0\win-x64\OpsDeskNs.exe", [string]$Package)
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$A = [System.Windows.Automation.AutomationElement]
-$Tree = [System.Windows.Automation.TreeScope]::Descendants
-$script:step = 'start'
-
-function Wait-Until([scriptblock]$Test, [string]$What, [int]$Seconds = 8) {
-  $end = (Get-Date).AddSeconds($Seconds)
-  do {
-    try { $result = & $Test } catch { $result = $null }
-    if ($result) { return $result }
-    Start-Sleep -Milliseconds 60
-  } while ((Get-Date) -lt $end)
-  throw "[$script:step] timed out waiting for: $What"
-}
-function Find-By($Property, $Value, $Root = $script:window) {
-  $Root.FindFirst($Tree, [System.Windows.Automation.PropertyCondition]::new($Property, $Value))
-}
-function Get-Id([string]$Id) { Wait-Until { Find-By $A::AutomationIdProperty $Id } "control '$Id'" }
-function Get-Named([string]$Name) { Wait-Until { Find-By $A::NameProperty $Name } "'$Name'" }
-function Get-Like([string]$Pattern) {
-  $script:window.FindAll($Tree, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like $Pattern } | Select-Object -First 1
-}
-function Wait-Text([string]$Pattern) { $null = Wait-Until { Get-Like $Pattern } "text '$Pattern'" }
-function Wait-Gone([string]$Pattern) { $null = Wait-Until { -not (Get-Like $Pattern) } "'$Pattern' to disappear" }
-function Use-Pattern($Element, $Pattern) { $Element.GetCurrentPattern($Pattern::Pattern) }
-function Press($Element) {
-  $null = Wait-Until { $Element.Current.IsEnabled } "'$($Element.Current.Name)' to be enabled"
-  (Use-Pattern $Element ([System.Windows.Automation.InvokePattern])).Invoke()
-}
-function Select-Item($Element) { (Use-Pattern $Element ([System.Windows.Automation.SelectionItemPattern])).Select() }
-function Set-Text([string]$Id, [string]$Value) { (Use-Pattern (Get-Id $Id) ([System.Windows.Automation.ValuePattern])).SetValue($Value) }
-function Get-Row([string]$Pattern) { Wait-Until { Get-Like $Pattern } "row '$Pattern'" }
-function Press-InRow([string]$Row, [string]$Button) { Press (Wait-Until { Find-By $A::NameProperty $Button (Get-Row $Row) } "'$Button' in '$Row'") }
-# Dialogs ignore clicks while they are still sliding in.
-function Wait-Dialog { $button = Get-Id 'PrimaryButton'; Start-Sleep -Milliseconds 350; $button }
-function Confirm-Dialog { Press (Wait-Dialog) }
-function Step([string]$Name, [scriptblock]$Do) { $script:step = $Name; & $Do; "ok    $Name" }
+. "$PSScriptRoot\test-helpers.ps1"
 
 if ($Package) {
   $installed = Get-AppxPackage $Package
@@ -89,7 +53,7 @@ try {
   }
   Step 'filter' { Set-Text 'FilterBox' 'www'; Wait-Gone 'A record, ftp.example.com*'; Set-Text 'FilterBox' ''; $null = Get-Row 'A record, ftp.example.com*' }
   Step 'health: apply a suggested fix' {
-    Select-Item (Get-Id 'HealthTab'); Wait-Text 'No DMARC record'; Press (Get-Named 'Review fix'); Confirm-Dialog; Wait-Text 'Record added.'; Wait-Gone 'No DMARC record'
+    Select-Item (Get-Id 'HealthTab'); Wait-Text 'No DMARC record'; Press (Get-Row 'Review fix: No DMARC record'); Confirm-Dialog; Wait-Text 'Record added.'; Wait-Gone 'No DMARC record'
   }
   Step 'health: turn DNSSEC on' { Press (Get-Named 'Turn on'); Confirm-Dialog; Wait-Text 'DNSSEC is on.' }
   Step 'features: unlocked and locked are shown' {
@@ -102,9 +66,36 @@ try {
   }
   Step 'restore the first copy' {
     Select-Item (Get-Id 'RestoreTab'); Wait-Text '*6 records*'
-    $compare = Wait-Until { $all = $script:window.FindAll($Tree, [System.Windows.Automation.PropertyCondition]::new($A::NameProperty, 'Compare')); if ($all.Count) { $all[$all.Count - 1] } } 'Compare'
+    $compare = Wait-Until { $script:window.FindAll($Tree, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -like 'Compare: *' } | Select-Object -Last 1 } 'Compare'
     Press $compare; Wait-Text 'Go back to*'; Confirm-Dialog; Wait-Text 'Restored to*'; Wait-Text 'Active, 6 records'
     Press (Get-Id 'UndoButton'); Wait-Text 'Undone.'; Wait-Text 'Active, 8 records'
+  }
+  Step 'several records: change together, undo together' {
+    Select-Item (Get-Id 'RecordsTab'); Press (Get-Id 'SelectButton'); Wait-Text '0 selected'
+    if ((Get-Id 'BulkDelete').Current.IsEnabled) { throw 'Delete was on with nothing selected' }
+    Add-Selection 'A record, ftp.example.com*'; Add-Selection 'A record, api.example.com*'; Wait-Text '2 selected'
+    Press (Get-Id 'BulkDelete'); Confirm-Question 'Delete 2 records on example.com?'; Wait-Text '2 changes made on example.com.'; Wait-Gone 'A record, ftp.example.com*'
+    Press (Get-Id 'UndoButton'); Wait-Text 'Undone.'; Wait-Text 'Active, 8 records'; $null = Get-Row 'A record, ftp.example.com*'
+  }
+  Step 'several records: copy to another domain' {
+    Press (Get-Id 'SelectButton'); Add-Selection 'A record, ftp.example.com*'; Press (Get-Id 'BulkCopy'); Confirm-Question 'Copy 1 record'
+    Confirm-Question 'Copy 1 record from example.com on *'; Wait-Text '1 change made on example.*'; Press (Get-Id 'UndoButton'); Wait-Text 'Undone.'
+  }
+  Step 'email: a missing address is explained, and nothing changes' {
+    Press (Get-Id 'EmailButton'); $box = Get-Id 'EmailService'; (Use-Pattern $box ([System.Windows.Automation.ExpandCollapsePattern])).Expand(); Select-Item (Get-Named 'Microsoft 365')
+    $null = Get-Id 'Email_mx'; Confirm-Dialog; Wait-Text 'Paste the MX address*'; Press (Get-Named 'Cancel'); Wait-Gone 'Paste the MX address*'
+  }
+  Step 'email: set up Google Workspace, then undo' {
+    Press (Get-Id 'EmailButton'); $null = Get-Id 'Email_dkim'; Confirm-Question 'Set up email'; Confirm-Question 'Set up Google Workspace on example.com?'
+    Wait-Text '* made on example.com.'; $null = Get-Row 'MX record, example.com, 1 smtp.google.com*'; Press (Get-Id 'UndoButton'); Wait-Text 'Undone.'; Wait-Gone 'MX record, example.com, 1 smtp.google.com*'
+  }
+  Step 'changes made outside the app are shown until confirmed' {
+    Select-Item (Get-Named 'example.org'); Wait-Text '2 records changed outside this app since*'; Press (Get-Id 'OutsideButton'); Wait-Text '*A nas  192.168.1.4*'
+    Confirm-Dialog; Wait-Gone '*changed outside this app since*'
+  }
+  Step 'overview: what needs attention, and recent changes' {
+    Select-Item (Get-Id 'OverviewItem'); Wait-Text '4 domains in 1 account, * to look at'; Wait-Text '*Set up Google Workspace on example.com (undone)'
+    Press (Get-Like 'example.com: *'); Wait-Text 'Active, 8 records'
   }
   Step 'all features: search, view, and a locked one names its permission' {
     Select-Item (Get-Id 'ExploreItem'); $null = Get-Row '*, For a domain, * action*'
@@ -119,7 +110,7 @@ try {
     Set-Text 'FindBox' 'Purge Cached Content'; Select-Item (Get-Row 'Purge Cached Content, *'); Set-Text 'RequestBody' '{'; Press (Get-Id 'RunButton'); Wait-Text "The details aren't valid JSON*"
     Set-Text 'RequestBody' '{"purge_everything": true}'; Press (Get-Id 'RunButton'); Wait-Text 'Domain: example.com*'; Confirm-Dialog; Wait-Text 'Done.'
   }
-  Step 'history lists the changes' { Select-Item (Get-Id 'HistoryItem'); Wait-Text 'Changed setting always use https*'; Wait-Text 'Changed DNSSEC*'; Wait-Text 'Purge Cached Content for example.com' }
+  Step 'history lists the changes' { Select-Item (Get-Id 'HistoryItem'); Wait-Text 'Changed setting always use https*'; Wait-Text 'Changed DNSSEC*'; Wait-Text 'Purge Cached Content for example.com'; Wait-Text '2 changed outside this app on example.org' }
   Step 'leave the sample account' { Select-Item (Get-Id 'AccountItem'); Press (Get-Named 'Leave'); $null = Get-Id 'KeyBox' }
 
   # Test keys that start with "sample-" open separate pretend accounts.
@@ -129,13 +120,18 @@ try {
     Connect-Key 'sample-account-one'
     Press-InRow 'A record, ftp.example.com*' 'Delete'; Confirm-Dialog; Wait-Text 'Deleted A ftp.example.com.'
     Open-Accounts; Press (Get-Named 'Add account'); Connect-Key 'sample-account-two'
-    Select-Item (Get-Id 'HistoryItem'); Wait-Text 'No changes yet.'
+    Select-Item (Get-Id 'HistoryItem'); Wait-Text '2 changed outside this app on example.org'; if (Get-Like 'Deleted A *') { throw 'It shows the other account''s history' }
   }
   Step 'accounts: switch' {
     Open-Accounts; Press (Get-Named 'Switch to Sample account'); Wait-Text 'Active, 6 records'
     Select-Item (Get-Id 'HistoryItem'); Wait-Text 'Deleted A ftp.example.com'
   }
-  Step 'accounts: rename' { Open-Accounts; Press (Get-Named 'Rename Sample account'); Set-Text 'AccountName' 'Client A'; Confirm-Dialog; $null = Get-Named 'Rename Client A' }
+  Step 'accounts: rename' { Open-Accounts; Press (Get-Named 'Rename Sample account'); Set-Text 'AccountName' 'Client A'; $null = Get-Id 'AccountColour'; Confirm-Dialog; $null = Get-Named 'Rename Client A' }
+  Step 'accounts: every question names the account' { Press (Get-Named 'Remove Client A'); Wait-Text '* Account: Client A'; $null = Wait-Dialog; Press (Get-Named 'Cancel'); Wait-Gone '* Account: Client A' }
+  Step 'overview: shows both accounts' {
+    Select-Item (Get-Id 'OverviewItem'); Wait-Text '* domains in 2 accounts, *'; Press (Get-Id 'CheckButton'); Wait-Text 'Checked *'; Press (Get-Named 'Switch to Sample account (2)'); Wait-Text 'Active, 6 records'
+    Open-Accounts; Press (Get-Named 'Switch to Client A'); Wait-Text 'Active, 6 records'; Open-Accounts
+  }
   Step 'accounts: the same key is never saved twice' {
     Press (Get-Named 'Add account'); Connect-Key 'sample-account-one'; Open-Accounts
     $names = @($script:window.FindAll($Tree, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name } | Where-Object { $_ -like 'Rename *' } | Select-Object -Unique)

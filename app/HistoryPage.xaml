@@ -3,7 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <ScrollViewer>
     <StackPanel Padding="24,16,24,24" Spacing="12">
-      <TextBlock Text="History and undo" Style="{StaticResource TitleTextBlockStyle}" />
+      <TextBlock Text="History and undo" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
       <TextBlock Text="Every change made with this app on this PC. Record, setting and DNSSEC changes can be undone." Style="{StaticResource Quiet}" />
       <InfoBar x:Name="Notice" />
       <StackPanel x:Name="Entries" Spacing="8" />
