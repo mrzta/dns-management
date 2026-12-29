@@ -160,7 +160,8 @@ jobs:
       matrix:
         part: [records, health, pages, several, accounts, looks]
     env:
-      IMAGE: "system-images;android-37.2;default;x86_64"
+      # Android 16. The image of Android 17 restarts by itself on GitHub whenever something reads its screen.
+      IMAGE: "system-images;android-36;default;x86_64"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
