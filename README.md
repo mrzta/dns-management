@@ -4,7 +4,7 @@
 
 Part of [OpsDesk](https://opsdesk.tools).
 
-A Windows and Android app for managing Cloudflare domains safely. Paste your Cloudflare key once, and your domains, records and everything else your key can reach load by themselves.
+A Windows, Android and Ubuntu app for managing Cloudflare domains safely. Paste your Cloudflare key once, and your domains, records and everything else your key can reach load by themselves.
 
 - **Records:** add, edit, delete, filter, export, and search across all domains.
 - **Several records at once:** delete them, change the proxy or TTL, or copy them to another domain. You see every change first, they happen together, and one click undoes them all.
@@ -19,6 +19,7 @@ A Windows and Android app for managing Cloudflare domains safely. Paste your Clo
 - **Accessible:** works with only a keyboard, and is checked against Microsoft's accessibility rules on every update.
 - **Sample data:** try everything without a key.
 - **Android:** the same features and the same look on a phone or tablet, except the AI assistant server.
+- **Ubuntu:** the same features in Ubuntu's own style. It follows your light or dark setting and accent colour.
 
 This is an independent project. It isn't made or endorsed by Cloudflare.
 
@@ -30,9 +31,17 @@ Your version is always shown at the top of the app. Click it to open the Store.
 
 **Android:** needs Android 8 or later. The app isn't on Google Play. Download `OpsDeskNs-android.apk` from the [releases page](https://github.com/mrzta/dns-management/releases/latest) on your phone and open it. Tap the version at the top of the app to look for a newer one.
 
+**Ubuntu:** download `OpsDeskNs-ubuntu.snap` from the [releases page](https://github.com/mrzta/dns-management/releases/latest), open a terminal in that folder and run:
+
+```bash
+sudo snap install --dangerous ./OpsDeskNs-ubuntu.snap
+```
+
+"Dangerous" only means that the snap doesn't come from the Snap Store. For the same reason it doesn't update itself: run the command again with a newer file. Your version is shown at the top of the app, and the menu next to it has a link to the newest one. It brings its own copy of the newest GNOME libraries, so it looks and works the same on every Ubuntu that runs snaps. 64-bit Intel or AMD only.
+
 ## Your key
 
-The app stores your key in Windows Credential Locker, or on Android encrypted with a key from the phone's keystore, and sends it only to `api.cloudflare.com`. Use an API token limited to your domains (the "Edit zone DNS" template) rather than a Global API Key. See [PRIVACY.md](PRIVACY.md).
+The app stores your key in Windows Credential Locker, or encrypted with a key from the phone's keystore (Android) or a secret from your keyring (Ubuntu), and sends it only to `api.cloudflare.com`. Use an API token limited to your domains (the "Edit zone DNS" template) rather than a Global API Key. See [PRIVACY.md](PRIVACY.md).
 
 ## Use it with an AI assistant (optional)
 
@@ -62,6 +71,7 @@ dotnet build app -c Release
 | `core/` | Rust engine: Cloudflare API, validation, history, copies, MCP server |
 | `app/` | WinUI 3 app |
 | `android/` | Android app (Kotlin and Compose), drawn to look like the Windows one |
+| `ubuntu/` | Ubuntu app (Rust, GTK 4 and libadwaita), packed as a snap |
 | `tools/` | Generators for the feature list, icons and notices, and the release script |
 | `.githooks/` | Blocks commits and pushes that contain keys or private data |
 
@@ -72,6 +82,8 @@ bash android/core.sh
 android/gradlew -p android :app:assembleTrial
 python android/test-ui.py android/app/build/outputs/apk/trial/app-trial.apk   # with an emulator running
 ```
+
+The Ubuntu app needs Ubuntu 26.04 or later, Rust, `libadwaita-1-dev` and snapcraft: `bash ubuntu/pack.sh`. `ubuntu/test-ui.py` tries the installed snap, on the small desktop that `ubuntu/desktop.sh` makes.
 
 Test with `cargo test` in `core/`, `pwsh app/test-ui.ps1`, `pwsh app/test-accessibility.ps1`, `pwsh app/test-mcp.ps1`, `pwsh tools/test-install.ps1 -Kind exe` and `sh .githooks/test.sh`. They use a pretend account and never touch Cloudflare.
 

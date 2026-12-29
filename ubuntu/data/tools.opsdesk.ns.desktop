@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=OpsDesk NS
+Comment=Manage your Cloudflare domains safely
+Exec=opsdesk-ns
+Icon=${SNAP}/meta/gui/icon.svg
+Terminal=false
+StartupNotify=true
+StartupWMClass=tools.opsdesk.ns
+Categories=Network;Utility;GTK;
+Keywords=DNS;Cloudflare;domain;records;
