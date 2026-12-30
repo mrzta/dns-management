@@ -370,7 +370,7 @@ def pages():
     menu("Accounts")
     see("Leave sample data")
     touch(scroll_to("Open: Licences"))
-    see("third-party software", seconds=20)
+    see("includes the following software", seconds=20)
     step("licences")
     back()
     touch(scroll_to("Leave", exact=True))
