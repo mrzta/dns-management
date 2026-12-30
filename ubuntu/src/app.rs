@@ -75,9 +75,9 @@ impl App {
         let window = adw::ApplicationWindow::builder().application(&application).title("OpsDesk NS").default_width(1180).default_height(780).width_request(360).height_request(400).build();
         window.present();
         spawn(async move {
-            let vault = Vault::open(pretend).await;
-            let app = Self::build(window, vault);
+            let app = Self::build(window, Vault::new(pretend));
             app.actions();
+            app.unlock().await;
             app.show_start(start::Request::default());
             let watching = app.clone();
             glib::timeout_add_seconds_local(CHECK_EVERY, move || {
@@ -185,6 +185,8 @@ impl App {
             let about = adw::AboutDialog::builder().application_name("OpsDesk NS").application_icon(crate::ID).version(crate::VERSION).developer_name("OpsDesk")
                 .website("https://opsdesk.tools").issue_url("https://github.com/mrzta/dns-management/issues")
                 .comments("Manage your Cloudflare domains safely. This is an independent app. It isn't made or endorsed by Cloudflare. Cloudflare is a trademark of Cloudflare, Inc.").build();
+            let why = app.vault.borrow().why.clone().map_or_else(|| "working".to_string(), |why| format!("not working: {why}"));
+            about.set_debug_info(&format!("OpsDesk NS {}\nUbuntu's keyring: {why}", crate::VERSION));
             about.present(Some(&app.window));
         }));
     }
@@ -348,6 +350,41 @@ impl App {
     }
 
     // ---- Accounts ----------------------------------------------------------------------------------
+
+    /// Asks Ubuntu's keyring for this app's secret. The person may have to unlock it first, and can also go on without.
+    pub async fn unlock(&self) -> bool {
+        let before = self.whole.visible_child();
+        let (skip, skipped) = async_channel::bounded::<()>(1);
+        let page = start::keyring_page(move || {
+            let _ = skip.try_send(());
+        });
+        self.whole.add_named(&page, Some("keyring"));
+        self.whole.set_visible_child(&page);
+        let answer = ui::first(crate::keyring::secret(), async move {
+            let _ = skipped.recv().await;
+            Err(glib::Error::new(gtk::gio::IOErrorEnum::Cancelled, "You chose to go on without it."))
+        }).await;
+        let kept = self.vault.borrow_mut().unlock(answer);
+        if let Some(before) = before {
+            self.whole.set_visible_child(&before);
+        }
+        self.whole.remove(&page);
+        kept
+    }
+
+    /// Tries the keyring again for the account that is open, and opens it from where it is saved.
+    pub async fn save_open_key(self: &Rc<Self>) {
+        if !self.unlock().await {
+            let why = self.vault.borrow().why.clone().unwrap_or_default();
+            return dialogs::tell(self, "Your key still isn't saved", &format!("Ubuntu keeps the secret that protects your key in your \"Login\" keyring, which opens when you log in with your password.\n\nIf your PC logs in by itself, or with a fingerprint, log out of Ubuntu once and log in with your password. Then paste your key here again.\n\nDetails: {why}")).await;
+        }
+        let account = self.session().and_then(|s| s.account.borrow().clone());
+        let Some(account) = account.and_then(|a| self.vault.borrow().accounts.iter().find(|s| s.id == a.id).cloned()) else { return };
+        match self.open_account(account, None).await {
+            Ok(()) => self.say("Your key is saved", None),
+            Err(e) => self.problem(&e).await,
+        }
+    }
 
     pub fn show_start(self: &Rc<Self>, request: start::Request) {
         let page = start::StartPage::open(self, request);

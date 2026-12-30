@@ -15,6 +15,9 @@ pub struct Account {
     pub colour: usize,
 }
 
+/// The folder for history and copies while the keyring doesn't work.
+const UNSAVED: &str = "unsaved";
+
 pub struct Vault {
     folder: PathBuf,
     pub accounts: Vec<Account>,
@@ -22,34 +25,57 @@ pub struct Vault {
     pub pretend: bool,
     /// What the person should know about their saved keys.
     pub problem: Option<String>,
-    /// Without the keyring nothing is written down, as it couldn't be read again.
+    /// Without the keyring no key is written down, as it couldn't be read again.
     pub memory_only: bool,
+    /// Why the keyring didn't work, in its own words.
+    pub why: Option<String>,
 }
 
 impl Vault {
-    pub async fn open(pretend: bool) -> Self {
+    /// Knows nothing yet: `unlock` reads what was saved.
+    pub fn new(pretend: bool) -> Self {
         // A snap's common folder stays the same with every update.
         let home = std::env::var_os("SNAP_USER_COMMON").map_or_else(|| glib::user_data_dir().join("opsdesk-ns"), PathBuf::from);
         let folder = if pretend { home.join("pretend") } else { home };
-        let mut vault = Self { folder, accounts: Vec::new(), last: String::new(), pretend, problem: None, memory_only: false };
-        let secret = match crate::keyring::secret().await {
-            Ok(secret) => secret,
-            Err(e) => {
-                glib::g_warning!("opsdesk-ns", "asking the keyring: {e}");
-                vault.memory_only = true;
-                vault.problem = Some("Ubuntu's keyring isn't available, so your key and history can't be saved. They're gone when you close the app.".into());
-                (0..8).flat_map(|_| glib::random_int().to_le_bytes()).collect()
-            }
-        };
-        unlock(&secret);
-        if !vault.memory_only {
-            vault.read();
-        }
-        // Left behind if the app was stopped while adding an account.
+        let vault = Self { folder, accounts: Vec::new(), last: String::new(), pretend, problem: None, memory_only: true, why: None };
+        // Left behind if the app was stopped while adding an account, or used without the keyring.
         for left in std::fs::read_dir(vault.folder.join("accounts")).into_iter().flatten().flatten().filter(|f| f.file_name().to_string_lossy().starts_with("new-")) {
             let _ = std::fs::remove_dir_all(left.path());
         }
+        let _ = std::fs::remove_dir_all(vault.folder.join(UNSAVED));
+        use_secret(&(0..8).flat_map(|_| glib::random_int().to_le_bytes()).collect::<Vec<_>>());
         vault
+    }
+
+    /// Takes the keyring's answer. With the secret, everything saved can be read, and keys that were only in memory are saved too.
+    pub fn unlock(&mut self, answer: Result<Vec<u8>, glib::Error>) -> bool {
+        let secret = match answer {
+            Ok(secret) => secret,
+            Err(e) => {
+                glib::g_warning!("opsdesk-ns", "asking the keyring: {e}");
+                self.problem = Some("Ubuntu's keyring didn't open, so your key can't be saved. Try again, or log out of Ubuntu and log in with your password once.".into());
+                self.why = Some(e.message().to_string());
+                return false;
+            }
+        };
+        use_secret(&secret);
+        let (unsaved, last) = (std::mem::take(&mut self.accounts), self.last.clone());
+        (self.memory_only, self.problem, self.why) = (false, None, None);
+        self.read();
+        for account in unsaved {
+            // An account that was saved before keeps its name and colour, and gets the key that was used now.
+            let before = self.accounts.iter().find(|a| a.id == account.id).cloned();
+            let account = before.map_or(account.clone(), |b| Account { name: b.name, colour: b.colour, ..account });
+            if let Err(e) = self.save(&account) {
+                glib::g_warning!("opsdesk-ns", "saving the key: {e}");
+                self.accounts.push(account);
+                self.problem = Some("Your key couldn't be saved on this PC.".into());
+            }
+        }
+        if self.accounts.iter().any(|a| a.id == last) {
+            self.last = last;
+        }
+        self.problem.is_none()
     }
 
     fn file(&self) -> PathBuf {
@@ -114,7 +140,8 @@ impl Vault {
     }
 
     pub fn folder_of(&self, id: &str) -> PathBuf {
-        self.folder.join("accounts").join(id)
+        // What is kept without the keyring's secret can't be read again, so it stays apart from what can.
+        self.folder.join(if self.memory_only { UNSAVED } else { "accounts" }).join(id)
     }
 
     pub fn sample_folder(&self) -> PathBuf {
@@ -132,13 +159,13 @@ impl Vault {
 }
 
 #[cfg(target_os = "linux")]
-fn unlock(secret: &[u8]) {
+fn use_secret(secret: &[u8]) {
     if !protect::unlock(secret) {
         glib::g_warning!("opsdesk-ns", "the keyring's secret can't be used");
     }
 }
 #[cfg(not(target_os = "linux"))]
-fn unlock(_: &[u8]) {}
+fn use_secret(_: &[u8]) {}
 
 /// Only this user may look inside.
 fn private_folder(folder: &Path) -> std::io::Result<()> {

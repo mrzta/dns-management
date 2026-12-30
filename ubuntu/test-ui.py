@@ -2,12 +2,13 @@
 
     bash ubuntu/desktop.sh python3 ubuntu/test-ui.py [part ...]
 
-Parts: records health pages several accounts looks wayland. All of them when none is given. Pictures go to ubuntu/pictures.
+Parts: records health pages several accounts keyring looks wayland. All of them when none is given. Pictures go to ubuntu/pictures.
 """
 import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import warnings
 from pathlib import Path
@@ -23,6 +24,7 @@ PICTURES = Path(__file__).parent / "pictures"
 DATA = Path.home() / "snap" / APP / "common" / "pretend"
 began = time.time()
 problems = []
+expected = []
 running = None
 
 
@@ -479,7 +481,7 @@ def several():
 def accounts():
     secret = ("sample-first-account-000001", "sample-second-account-00002")
     start()
-    if look("keyring isn't available"):
+    if look("keyring didn't open"):
         raise SystemExit("FAILED: the snap can't get its secret from the keyring.")
     fill("Cloudflare key", secret[0])
     click("Connect")
@@ -543,6 +545,62 @@ def accounts():
     step("remove an account")
 
 
+def keyring():
+    """Without the keyring the key stays in memory only, and is saved as soon as the keyring works. Uses a keyring folder of its own."""
+    expected.append("asking the keyring")
+    folder = {**os.environ, "XDG_DATA_HOME": tempfile.mkdtemp()}
+
+    def serve(*how, password=""):
+        # It goes on in the background, so its output isn't waited for.
+        subprocess.run(["gnome-keyring-daemon", "--replace", "--components=secrets", *how], input=password.encode(), env=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, check=True)
+        time.sleep(1.5)
+
+    def signal(name):
+        run("pkill", name, "-x", "gnome-keyring-d")
+
+    serve()  # as on a PC that logs in by itself: there is no keyring at all
+    start()
+    see("Ubuntu's keyring didn't open")
+    step("a PC without a keyring", "80-no-keyring")
+    fill("Cloudflare key", "sample-first-account-000001")
+    click("Connect")
+    see("Active, 6 records")
+    menu("Accounts")
+    see("Your key isn't saved")
+    step("the key works, but isn't saved", "81-not-saved")
+    click("Save it: Your key")
+    see("Your key still isn't saved")
+    step("what to do about it", "82-what-to-do")
+    click("Close")
+    assert not (DATA / "vault.dat").exists(), "a key was saved without the keyring"
+    serve("--unlock", password="test")  # as after logging in with the password
+    click("Save it: Your key")
+    see("Active, 6 records")
+    menu("Accounts")
+    see("Open now")
+    gone("Your key isn't saved")
+    step("saved once the keyring works")
+    start(clean=False)
+    see("Active, 6 records")
+    assert not (DATA / "unsaved").exists(), "history that can't be read again was left behind"
+    step("the key is still there after a restart")
+
+    signal("-STOP")  # as while Ubuntu asks for the password of the keyring
+    try:
+        start(clean=False)
+        see("Opening your saved keys")
+        see("Ubuntu may be asking for your password")
+        step("waiting for the keyring", "83-waiting")
+        click("Continue without saving")
+        see("Ubuntu's keyring didn't open")
+    finally:
+        signal("-CONT")
+    time.sleep(1)
+    click("Try again")
+    see("Active, 6 records")
+    step("go on without it, and try again")
+
+
 def looks():
     """Pictures in the other colours and sizes, for a person to look at."""
     sample(ADW_DEBUG_COLOR_SCHEME="prefer-dark")
@@ -592,7 +650,7 @@ def wayland():
         weston.terminate()
 
 
-PARTS = {f.__name__: f for f in (records, health, pages, several, accounts, looks, wayland)}
+PARTS = {f.__name__: f for f in (records, health, pages, several, accounts, keyring, looks, wayland)}
 
 
 def main():
@@ -605,6 +663,7 @@ def main():
     log = open("app.log").read()
     # What GTK says about this small desktop, and a rounding difference in how it measures long texts.
     harmless = r"Flatpak portal version|Widget reports min height|gdk_frame_timings"
+    harmless = "|".join([harmless, *expected])
     bad = [line for line in log.splitlines() if re.search(r"CRITICAL|panicked|-WARNING", line) and not re.search(harmless, line)]
     if problems or bad:
         raise SystemExit("FAILED:\n" + "\n".join(dict.fromkeys(problems + bad)))

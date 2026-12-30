@@ -30,10 +30,10 @@ pub async fn secret() -> Result<Vec<u8>, glib::Error> {
     let arguments = glib::Variant::tuple_from_iter([glib::variant::Handle(0).to_variant(), options.end()]);
     let (_, _) = bus.call_with_unix_fd_list_future(
         Some("org.freedesktop.portal.Desktop"), "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Secret", "RetrieveSecret",
-        Some(&arguments), None, gio::DBusCallFlags::NONE, -1, Some(&files),
+        Some(&arguments), None, gio::DBusCallFlags::NONE, i32::MAX, Some(&files), // right after logging in, the desktop can take a while
     ).await?;
     drop(files); // the portal has the only end to write to now
-    // The person may first have to unlock the keyring, so this has no time limit.
+    // The person may first have to unlock the keyring, so this has no time limit. They can go on without it.
     let code = answered.recv().await.unwrap_or(2);
     subscription.take();
     if code != 0 {

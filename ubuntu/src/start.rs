@@ -6,6 +6,7 @@ use crate::ui::{self, spawn};
 use crate::vault::Account;
 use adw::prelude::*;
 use dnscore::{Error, Kind};
+use gtk::glib;
 use std::rc::Rc;
 
 const KEYS: &str = "https://dash.cloudflare.com/profile/api-tokens";
@@ -17,6 +18,33 @@ pub struct Request {
     pub adding: bool,
     /// The domain to show once the account is open.
     pub zone: Option<String>,
+}
+
+/// Shown while Ubuntu's keyring is asked for this app's secret. Usually it answers before anything can be read.
+pub fn keyring_page(skip: impl Fn() + 'static) -> gtk::Widget {
+    let page = adw::StatusPage::builder().icon_name("dialog-password-symbolic").title("Opening your saved keys...").visible(false).build();
+    let help = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(18).visible(false).build();
+    let text = ui::label("Ubuntu may be asking for your password, to unlock your keyring. That is where the secret that protects your Cloudflare key is kept.", &[]);
+    text.set_justify(gtk::Justification::Center);
+    text.set_xalign(0.5);
+    let without = ui::button("Continue without saving", None, skip);
+    without.set_halign(gtk::Align::Center);
+    without.add_css_class("pill");
+    help.append(&text);
+    help.append(&without);
+    page.set_child(Some(&help));
+    for (after, widget) in [(700, page.upcast_ref::<gtk::Widget>()), (4000, help.upcast_ref())] {
+        let widget = widget.downgrade();
+        glib::timeout_add_local_once(std::time::Duration::from_millis(after), move || {
+            if let Some(widget) = widget.upgrade() {
+                widget.set_visible(true);
+            }
+        });
+    }
+    let view = adw::ToolbarView::new();
+    view.add_top_bar(&adw::HeaderBar::builder().title_widget(&adw::WindowTitle::new("OpsDesk NS", &format!("Version {}", crate::VERSION))).build());
+    view.set_content(Some(&page));
+    view.upcast()
 }
 
 pub struct StartPage {
@@ -91,6 +119,16 @@ impl StartPage {
             let me = me.clone();
             move |_| me.connect()
         });
+        me.problem.connect_button_clicked({
+            let me = me.clone();
+            move |_| {
+                let app = me.app.clone();
+                spawn(async move {
+                    app.unlock().await;
+                    app.show_start(Request::default());
+                });
+            }
+        });
         me.begin(request.account, request.adding);
         me.stack.clone().upcast()
     }
@@ -98,6 +136,7 @@ impl StartPage {
     fn begin(self: &Rc<Self>, wanted: Option<Account>, adding: bool) {
         if let Some(problem) = &self.app.vault.borrow().problem {
             self.warn(problem);
+            self.problem.set_button_label(self.app.vault.borrow().memory_only.then_some("Try again"));
         }
         if adding {
             return;
@@ -110,6 +149,7 @@ impl StartPage {
 
     fn warn(&self, message: &str) {
         self.problem.set_title(message);
+        self.problem.set_button_label(None);
         self.problem.set_revealed(true);
     }
 

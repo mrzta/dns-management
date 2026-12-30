@@ -63,7 +63,13 @@ impl AccountsPage {
             ui::icon_row("network-server-symbolic", &count(session.zones.len(), "domain"), &format!("{} you can edit", session.zones.iter().filter(|z| z.can_edit()).count())),
         ];
         if !session.is_sample() && !session.key_saved.get() {
-            rows.push(ui::icon_row("dialog-warning-symbolic", "Your key isn't saved", "Ubuntu's keyring isn't available, so you'll need to paste it again next time."));
+            let unsaved = ui::icon_row("dialog-warning-symbolic", "Your key isn't saved", "Ubuntu's keyring didn't open, so you'd need to paste it again next time. Once it's saved, your history starts from that moment.");
+            let app = self.app.clone();
+            unsaved.add_suffix(&ui::button("Save it", Some("Your key"), move || {
+                let app = app.clone();
+                spawn(async move { app.save_open_key().await });
+            }));
+            rows.push(unsaved);
         }
         if session.is_sample() {
             let leave = ui::icon_row("system-log-out-symbolic", "Leave sample data", "Go back and connect your own account.");

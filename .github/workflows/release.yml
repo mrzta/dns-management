@@ -237,9 +237,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [records, health, pages, several, accounts, looks, wayland]
+        part: [records, health, pages, several, accounts, keyring, looks, wayland]
         include:
-          - part: accounts records # and on an older Ubuntu
+          - part: keyring accounts records # and on an older Ubuntu
             machine: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

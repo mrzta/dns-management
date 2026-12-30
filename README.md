@@ -37,7 +37,7 @@ Your version is always shown at the top of the app. Click it to open the Store.
 sudo snap install opsdesk-ns
 ```
 
-It then updates by itself. It brings its own copy of the newest GNOME libraries, so it looks and works the same on every Ubuntu that runs snaps. 64-bit Intel or AMD only. The newest build is also on the [releases page](https://github.com/mrzta/dns-management/releases/latest) as `OpsDeskNs-ubuntu.snap`. Install that one with `sudo snap install --dangerous ./OpsDeskNs-ubuntu.snap`, which only means that it doesn't come from the store and won't update itself.
+It then updates by itself. Your key is protected by Ubuntu's "Login" keyring, which opens when you log in with your password. If your PC logs in by itself, Ubuntu may ask for that password when you open the app. It brings its own copy of the newest GNOME libraries, so it looks and works the same on every Ubuntu that runs snaps. 64-bit Intel or AMD only. The newest build is also on the [releases page](https://github.com/mrzta/dns-management/releases/latest) as `OpsDeskNs-ubuntu.snap`. Install that one with `sudo snap install --dangerous ./OpsDeskNs-ubuntu.snap`, which only means that it doesn't come from the store and won't update itself.
 
 ## Your key
 

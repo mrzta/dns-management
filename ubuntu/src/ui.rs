@@ -43,6 +43,15 @@ pub fn spawn(work: impl Future<Output = ()> + 'static) {
     glib::spawn_future_local(work);
 }
 
+/// Whichever is ready first. The other one is dropped.
+pub async fn first<T>(one: impl Future<Output = T>, other: impl Future<Output = T>) -> T {
+    let (mut one, mut other) = (std::pin::pin!(one), std::pin::pin!(other));
+    std::future::poll_fn(|context| match one.as_mut().poll(context) {
+        std::task::Poll::Pending => other.as_mut().poll(context),
+        ready => ready,
+    }).await
+}
+
 pub fn label(text: &str, classes: &[&str]) -> gtk::Label {
     gtk::Label::builder().label(text).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(classes.iter().map(ToString::to_string).collect::<Vec<_>>()).build()
 }
