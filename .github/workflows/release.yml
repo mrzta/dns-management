@@ -331,3 +331,24 @@ jobs:
           } > notes.md
           (cd out && sha256sum -c --ignore-missing OpsDeskNs-Setup-x64.exe.sha256 OpsDeskNs-x64.zip.sha256 OpsDeskNs-android.apk.sha256 OpsDeskNs-ubuntu.snap.sha256)
           gh release create "v$VERSION" out/* --target "$GITHUB_SHA" --title "OpsDesk NS $VERSION" --notes-file notes.md --latest
+
+  # A job of its own, so that trouble with the store doesn't hold up the release, and can be tried again alone.
+  snap-store:
+    needs: publish
+    environment: release # only main can use it, and it holds the login for the store
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ubuntu
+      - name: Send the Ubuntu app to the Snap Store
+        env:
+          SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        run: |
+          if [ -z "$SNAPCRAFT_STORE_CREDENTIALS" ]; then
+            echo "::warning::There is no SNAPCRAFT_STORE_CREDENTIALS secret, so the Snap Store keeps the version it has. See STORE.md."
+            exit 0
+          fi
+          sudo snap install snapcraft --classic
+          snapcraft upload --release=stable OpsDeskNs-ubuntu.snap

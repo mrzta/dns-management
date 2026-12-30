@@ -33,7 +33,14 @@ snapcraft login                  # opens your browser, with your Ubuntu One acco
 snapcraft register opsdesk-ns
 ```
 
-For every version you want in the store:
+Every release goes to the store by itself, with a login that only works for this app. Make it on an Ubuntu PC, with `gh` signed in to GitHub:
+
+```bash
+snapcraft export-login --snaps=opsdesk-ns --acls=package_access,package_push,package_update,package_release --expires=2027-12-30 snap-login.txt
+gh secret set SNAPCRAFT_STORE_CREDENTIALS --env release --repo mrzta/dns-management < snap-login.txt && shred -u snap-login.txt
+```
+
+It stops working on the date you choose. From then on the `snap-store` job fails, and the same two commands make a new one. Without the secret, that job does nothing. To send a version by hand:
 
 ```bash
 wget https://github.com/mrzta/dns-management/releases/latest/download/OpsDeskNs-ubuntu.snap
