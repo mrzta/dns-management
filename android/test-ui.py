@@ -182,6 +182,10 @@ def start(clean=True):
     if clean:
         shell(f"pm clear {APP}")
     shell(f"am force-stop {APP}; am start -W -n {APP}/tools.opsdesk.ns.MainActivity")
+    # Until its window is in front, Android throws taps away.
+    end = time.time() + 30
+    while not re.search(rf"mCurrentFocus=.*{re.escape(APP)}/", shell("dumpsys window displays", check=False)) and time.time() < end:
+        time.sleep(0.3)
 
 
 def sample():
