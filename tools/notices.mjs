@@ -9,8 +9,9 @@ import { dirname, join } from "node:path";
 const android = process.argv[3] === "android", ubuntu = process.argv[3] === "ubuntu";
 const run = (...args) => execFileSync("cargo", args, { cwd: ubuntu ? "ubuntu" : "core", encoding: "utf8", maxBuffer: 1 << 28 });
 const used = new Set(run("tree", "--edges", "normal", "--prefix", "none", "--format", "{p}", "--target", android ? "aarch64-linux-android" : ubuntu ? "x86_64-unknown-linux-gnu" : "x86_64-pc-windows-msvc").split("\n").map((l) => l.trim().split(" ").slice(0, 2).join(" ")));
-const out = ["This app includes the following third-party software.\n"];
+const out = ["This app is open source, and includes the following software.\n"];
 const add = (title, text) => out.push(`${"=".repeat(70)}\n${title}\n${"=".repeat(70)}\n${text.replace(/\r/g, "").trim()}\n`);
+add("OpsDesk NS, MIT\nhttps://github.com/mrzta/dns-management", readFileSync("LICENSE", "utf8"));
 add("Cloudflare API Schemas (feature list), BSD-3-Clause\nhttps://github.com/cloudflare/api-schemas", readFileSync(process.argv[2], "utf8"));
 for (const p of JSON.parse(run("metadata", "--format-version", "1")).packages) {
   if (!used.has(`${p.name} v${p.version}`) || p.name === "dnscore" || p.name === "opsdesk-ns") continue;

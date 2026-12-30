@@ -8,6 +8,7 @@
     <AssemblyName>OpsDeskNs</AssemblyName>
     <Product>OpsDesk NS</Product>
     <Company>OpsDesk</Company>
+    <Copyright>Copyright (c) 2026 mrzta (OpsDesk), MIT License</Copyright>
     <Version>1.4.0</Version>
     <DefineConstants Condition="'$(ForStore)' == 'true'">$(DefineConstants);STORE</DefineConstants>
     <Platforms>x64</Platforms>

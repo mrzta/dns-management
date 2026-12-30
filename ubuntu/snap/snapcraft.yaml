@@ -8,7 +8,7 @@ description: |
   Add and change records, several at once if you like, set up email for Google Workspace or Microsoft 365, see problems explained in plain
   words, and undo or go back when something goes wrong. Your key and history are encrypted with a secret from your keyring.
 
-  This is an independent app. It isn't made or endorsed by Cloudflare. Cloudflare is a trademark of Cloudflare, Inc.
+  This is an independent, open source app. It isn't made or endorsed by Cloudflare. Cloudflare is a trademark of Cloudflare, Inc.
 adopt-info: opsdesk-ns
 base: core26
 grade: stable
@@ -18,7 +18,7 @@ website: https://opsdesk.tools
 source-code: https://github.com/mrzta/dns-management
 issues: https://github.com/mrzta/dns-management/issues
 contact: https://github.com/mrzta/dns-management/issues
-license: Proprietary
+license: MIT
 icon: data/tools.opsdesk.ns.svg
 platforms:
   amd64:

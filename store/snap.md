@@ -6,6 +6,6 @@ Set on https://snapcraft.io/opsdesk-ns/listing after the first upload. The title
 **Pictures:** `snap/`, in this order
 **Website:** https://opsdesk.tools
 **Privacy policy:** https://github.com/mrzta/dns-management/blob/main/PRIVACY.md
-**License:** Proprietary
+**License:** MIT
 
 The store shows the description as it is in `ubuntu/snap/snapcraft.yaml`. Don't put "Cloudflare" in the title: it's their trademark.

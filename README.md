@@ -88,3 +88,9 @@ The Ubuntu app needs Ubuntu 26.04 or later, Rust, `libadwaita-1-dev` and snapcra
 Test with `cargo test` in `core/`, `pwsh app/test-ui.ps1`, `pwsh app/test-accessibility.ps1`, `pwsh app/test-mcp.ps1`, `pwsh tools/test-install.ps1 -Kind exe` and `sh .githooks/test.sh`. They use a pretend account and never touch Cloudflare.
 
 Debug builds read `cfkey.txt` from this folder if it exists. Release builds never do.
+
+## Licence
+
+OpsDesk NS is open source under the [MIT License](LICENSE): you may use, change and share it, also in your own products, as long as you keep the licence text. The software it includes keeps its own licences, listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) for Windows, and in `licences.txt` for [Android](android/app/src/main/assets/licences.txt) and [Ubuntu](ubuntu/licences.txt).
+
+Found a problem, or want to change something? Open an [issue](https://github.com/mrzta/dns-management/issues) or a pull request. Turn on the checks in `.githooks` first (see Build), so a key never ends up in a commit.

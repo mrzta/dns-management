@@ -183,6 +183,7 @@ impl App {
         }));
         add("about", Box::new(|app| {
             let about = adw::AboutDialog::builder().application_name("OpsDesk NS").application_icon(crate::ID).version(crate::VERSION).developer_name("OpsDesk")
+                .license_type(gtk::License::MitX11).copyright("© 2026 mrzta (OpsDesk)")
                 .website("https://opsdesk.tools").issue_url("https://github.com/mrzta/dns-management/issues")
                 .comments("Manage your Cloudflare domains safely. This is an independent app. It isn't made or endorsed by Cloudflare. Cloudflare is a trademark of Cloudflare, Inc.").build();
             let why = app.vault.borrow().why.clone().map_or_else(|| "working".to_string(), |why| format!("not working: {why}"));
