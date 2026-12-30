@@ -1,4 +1,4 @@
-# Every push to main builds and tests the apps. Once the owner approves it, that becomes a release with the EXE installer, the Microsoft
+# Every push to main builds and tests the apps. When all tests pass, that becomes a public release with the EXE installer, the Microsoft
 # Store package, the Android app and the Ubuntu snap. Pushes to other branches are only built and tested. The Store version only changes when someone submits a package. [skip ci] in a commit message skips this.
 name: Release
 
@@ -269,7 +269,7 @@ jobs:
   publish:
     needs: [build, accessibility, android, android-test, ubuntu, ubuntu-test]
     if: github.ref == 'refs/heads/main'
-    environment: release # waits until the owner clicks Approve on GitHub
+    environment: release # only main can use it, and it holds the key that signs the Android app
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -323,7 +323,7 @@ jobs:
             echo
             echo "**Android:** download \`OpsDeskNs-android.apk\` on your phone and open it. Android asks once whether your browser may install apps."
             echo
-            echo "**Ubuntu:** download \`OpsDeskNs-ubuntu.snap\` and run \`sudo snap install --dangerous ./OpsDeskNs-ubuntu.snap\` in the folder it is in. \"Dangerous\" only means that it doesn't come from the Snap Store."
+            echo "**Ubuntu:** run \`sudo snap install opsdesk-ns\`, or find it in the App Center. It then stays up to date by itself. \`OpsDeskNs-ubuntu.snap\` is the newest build, which may not be in the Snap Store yet."
             echo
             echo "The \`.msixupload\` file is only for submitting to the Microsoft Store."
             echo

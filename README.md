@@ -31,13 +31,13 @@ Your version is always shown at the top of the app. Click it to open the Store.
 
 **Android:** needs Android 8 or later. The app isn't on Google Play. Download `OpsDeskNs-android.apk` from the [releases page](https://github.com/mrzta/dns-management/releases/latest) on your phone and open it. Tap the version at the top of the app to look for a newer one.
 
-**Ubuntu:** download `OpsDeskNs-ubuntu.snap` from the [releases page](https://github.com/mrzta/dns-management/releases/latest), open a terminal in that folder and run:
+**Ubuntu:** get it from the [Snap Store](https://snapcraft.io/opsdesk-ns), in the App Center or with:
 
 ```bash
-sudo snap install --dangerous ./OpsDeskNs-ubuntu.snap
+sudo snap install opsdesk-ns
 ```
 
-"Dangerous" only means that the snap doesn't come from the Snap Store. For the same reason it doesn't update itself: run the command again with a newer file. Your version is shown at the top of the app, and the menu next to it has a link to the newest one. It brings its own copy of the newest GNOME libraries, so it looks and works the same on every Ubuntu that runs snaps. 64-bit Intel or AMD only.
+It then updates by itself. It brings its own copy of the newest GNOME libraries, so it looks and works the same on every Ubuntu that runs snaps. 64-bit Intel or AMD only. The newest build is also on the [releases page](https://github.com/mrzta/dns-management/releases/latest) as `OpsDeskNs-ubuntu.snap`. Install that one with `sudo snap install --dangerous ./OpsDeskNs-ubuntu.snap`, which only means that it doesn't come from the store and won't update itself.
 
 ## Your key
 
